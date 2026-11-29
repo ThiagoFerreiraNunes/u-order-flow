@@ -16,8 +16,6 @@ import org.uorderflow.enums.user.UserRole;
 import org.uorderflow.model.User;
 import org.uorderflow.service.user.UserService;
 
-import java.util.Objects;
-
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
@@ -62,11 +60,9 @@ public class UserController {
     @PatchMapping("{id}/update-password")
     public ResponseEntity<Void> updatePassword(
             @PathVariable Long id,
-            @RequestBody @Valid UserPasswordUpdateDTO data,
-            Authentication authentication
+            @RequestBody @Valid UserPasswordUpdateDTO data
     ){
-        User loggedUser = (User) authentication.getPrincipal();
-        userService.updatePassword(id, data, loggedUser);
+        userService.updatePassword(id, data);
         return ResponseEntity.noContent().build();
     }
 }
