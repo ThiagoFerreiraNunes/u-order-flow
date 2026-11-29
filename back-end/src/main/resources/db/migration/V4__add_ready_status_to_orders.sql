@@ -1,0 +1,4 @@
+ALTER TABLE tb_orders
+    MODIFY COLUMN order_status
+        ENUM('WAITING', 'PREPARING', 'READY', 'DELIVERED', 'CANCELLED')
+        NOT NULL DEFAULT 'WAITING';
