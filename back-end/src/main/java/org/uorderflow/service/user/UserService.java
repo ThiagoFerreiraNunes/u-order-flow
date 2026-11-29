@@ -3,7 +3,6 @@ package org.uorderflow.service.user;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -84,19 +83,8 @@ public class UserService {
     }
 
     @Transactional
-    public void updatePassword(Long id, UserPasswordUpdateDTO data, User loggedUser) {
-        if (loggedUser.getRole() != UserRole.ADMIN && !Objects.equals(loggedUser.getId(), id)) {
-            throw new AccessDeniedException("Users with the " + loggedUser.getRole() + " role can only update their own passwords.");
-        }
-
+    public void updatePassword(Long id, UserPasswordUpdateDTO data) {
         User user = userValidation.validateUser(id);
-
-        if (loggedUser.getRole() != UserRole.ADMIN) {
-            if (!passwordEncoder.matches(data.currentPassword(), user.getPassword())) {
-                throw new BadCredentialsException("The current password provided is incorrect.");
-            }
-        }
-
         String encryptedPassword = passwordEncoder.encode(data.newPassword());
         user.updatePassword(encryptedPassword);
     }
