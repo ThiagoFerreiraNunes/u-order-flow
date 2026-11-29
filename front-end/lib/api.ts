@@ -381,6 +381,7 @@ export async function createBillOrder(
 // ─── Orders ──────────────────────────────────────────────────────────────────
 
 export interface GetOrdersParams {
+  date?: string;
   page?: number;
   size?: number;
 }
@@ -390,6 +391,7 @@ export async function getOrders(
   params: GetOrdersParams = {},
 ): Promise<PageResponse<OrderSummaryResponse>> {
   const query = new URLSearchParams();
+  if (params.date) query.set('date', params.date);
   if (params.page !== undefined) query.set('page', String(params.page));
   if (params.size !== undefined) query.set('size', String(params.size));
 
