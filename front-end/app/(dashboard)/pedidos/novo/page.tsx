@@ -378,7 +378,6 @@ function NovoPedidoContent() {
                     <tr className="bg-[#f4f5f7] border-b border-[#e5e7eb]">
                       <th className="px-5 py-3.5 text-sm font-semibold text-[#374151] text-left w-12" />
                       <th className="px-5 py-3.5 text-sm font-semibold text-[#374151] text-left">Item</th>
-                      <th className="px-5 py-3.5 text-sm font-semibold text-[#374151] text-left hidden sm:table-cell">Descrição</th>
                       <th className="px-5 py-3.5 text-sm font-semibold text-[#374151] text-center">Categoria</th>
                       <th className="px-5 py-3.5 text-sm font-semibold text-[#374151] text-center">Preço</th>
                       <th className="px-5 py-3.5 text-sm font-semibold text-[#374151] text-center">Ações</th>
@@ -387,7 +386,7 @@ function NovoPedidoContent() {
                   <tbody className="divide-y divide-[#f3f4f6]">
                     {paginatedProducts.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-5 py-10 text-center text-sm text-[#6b7280]">
+                        <td colSpan={5} className="px-5 py-10 text-center text-sm text-[#6b7280]">
                           Nenhum item encontrado.
                         </td>
                       </tr>
@@ -421,11 +420,6 @@ function NovoPedidoContent() {
                             {/* Name */}
                             <td className="px-5 py-4 font-semibold text-[#1a1a1a] text-left">
                               {product.name}
-                            </td>
-
-                            {/* Description */}
-                            <td className="px-5 py-4 text-xs text-[#6b7280] text-center hidden sm:table-cell max-w-[180px]">
-                              <span className="line-clamp-2">{product.description || '—'}</span>
                             </td>
 
                             {/* Category */}

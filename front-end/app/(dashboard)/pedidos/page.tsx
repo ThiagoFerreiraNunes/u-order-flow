@@ -66,7 +66,7 @@ const STATUS_DETAILS: Record<
   },
 };
 
-import { getErrorMessage, USER_ROLE_LABELS } from '@/lib/formatters';
+import { getErrorMessage, USER_ROLE_LABELS, formatDateBR, getTodayIso } from '@/lib/formatters';
 
 // ─── Modal Detalhes / Edição de Pedido ───────────────────────────────────────
 interface OrderModalProps {
@@ -595,6 +595,7 @@ export default function PedidosPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<CanonicalStatus | 'ALL'>('ALL');
+  const [selectedDate, setSelectedDate] = useState<string>('');
   const [page, setPage] = useState(0);
   const [reloadTrigger, setReloadTrigger] = useState(0);
 
@@ -609,30 +610,33 @@ export default function PedidosPage() {
 
   const reload = useCallback(() => setReloadTrigger((n) => n + 1), []);
 
-  // Fetch all orders
+  const fetchOrders = useCallback(async (isSilent = false) => {
+    if (!isSilent) setLoading(true);
+    try {
+      const data = await getOrders({ date: selectedDate || undefined, size: 100 });
+      setOrders(data.content);
+      setError('');
+    } catch {
+      if (!isSilent) setError('Não foi possível carregar os pedidos.');
+    } finally {
+      if (!isSilent) setLoading(false);
+    }
+  }, [selectedDate]);
+
   useEffect(() => {
-    let ignore = false;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoading(true);
-    setError('');
+    fetchOrders(false);
+  }, [fetchOrders, reloadTrigger]);
 
-    getOrders({ size: 100 })
-      .then((data) => {
-        if (!ignore) {
-          setOrders(data.content);
-        }
-      })
-      .catch(() => {
-        if (!ignore) setError('Não foi possível carregar os pedidos.');
-      })
-      .finally(() => {
-        if (!ignore) setLoading(false);
-      });
+  // Polling a cada 10s com boas práticas (não interrompe modais e respeita aba visível)
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      if (selectedOrderId !== null || confirmCancelId !== null || cancellingId !== null) return;
+      fetchOrders(true);
+    }, 10000);
 
-    return () => {
-      ignore = true;
-    };
-  }, [reloadTrigger]);
+    return () => clearInterval(interval);
+  }, [fetchOrders, selectedOrderId, confirmCancelId, cancellingId]);
 
   // Close filter popover on outside click
   useEffect(() => {
@@ -873,30 +877,53 @@ export default function PedidosPage() {
       {/* ─── Main White Table Container ─── */}
       <div className="bg-white rounded-2xl shadow-sm border border-[#e5e7eb] overflow-hidden">
         {/* Search & Filter Top Bar */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[#f3f4f6]">
-          {/* Search box with magnifying glass */}
-          <div className="relative w-full max-w-xs sm:w-80">
-            <svg
-              className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#4b5563]"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2.2}
-            >
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" strokeLinecap="round" />
-            </svg>
-            <input
-              id="pedidos-search"
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(0);
-              }}
-              placeholder="Pesquisar"
-              className="w-full pl-9 pr-3 py-2 text-sm text-[#1a1a1a] placeholder:text-[#6b7280] border border-[#e2e8f0] rounded-md focus:outline-none focus:ring-1 focus:ring-[#f97316] focus:border-[#f97316] bg-white transition-colors"
-            />
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[#f3f4f6] gap-3 flex-wrap">
+          {/* Search box and active filters */}
+          <div className="flex items-center gap-3 flex-wrap flex-1 min-w-[240px]">
+            <div className="relative w-full max-w-xs sm:w-80">
+              <svg
+                className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#4b5563]"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.2}
+              >
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" strokeLinecap="round" />
+              </svg>
+              <input
+                id="pedidos-search"
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(0);
+                }}
+                placeholder="Pesquisar"
+                className="w-full pl-9 pr-3 py-2 text-sm text-[#1a1a1a] placeholder:text-[#6b7280] border border-[#e2e8f0] rounded-md focus:outline-none focus:ring-1 focus:ring-[#f97316] focus:border-[#f97316] bg-white transition-colors"
+              />
+            </div>
+
+            {/* Active Date Badge */}
+            {selectedDate && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#fff1e8] border border-[#fde0cf] text-[#ea580c] text-xs rounded-lg font-semibold shadow-xs">
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+                <span>{formatDateBR(selectedDate)}</span>
+                <button
+                  type="button"
+                  onClick={() => { setSelectedDate(''); setPage(0); }}
+                  className="hover:text-red-700 transition-colors cursor-pointer ml-0.5"
+                  title="Remover filtro de data"
+                >
+                  ✕
+                </button>
+              </span>
+            )}
           </div>
 
           {/* Funnel / Filter Icon & Popover */}
@@ -905,73 +932,134 @@ export default function PedidosPage() {
               type="button"
               onClick={() => setFilterMenuOpen((v) => !v)}
               className={`p-2 transition-colors cursor-pointer rounded-lg relative ${
-                selectedStatus !== 'ALL'
+                selectedStatus !== 'ALL' || selectedDate
                   ? 'text-[#f97316] bg-[#fff1e8]'
                   : 'text-[#374151] hover:text-[#1a1a1a]'
               }`}
               aria-label="Filtrar pedidos"
-              title="Filtrar pedidos por status"
+              title="Filtrar pedidos por status e data"
             >
               <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z" />
               </svg>
-              {selectedStatus !== 'ALL' && (
+              {(selectedStatus !== 'ALL' || selectedDate) && (
                 <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#f97316]" />
               )}
             </button>
 
             {filterMenuOpen && (
-              <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-[#e5e7eb] p-2 z-20 text-xs">
-                <div className="px-3 py-2 font-bold text-[#1a1a1a] border-b border-[#f3f4f6]">
-                  Filtrar por Status
+              <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-lg border border-[#e5e7eb] p-3 z-20 text-xs">
+                {/* Popover Header */}
+                <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#f3f4f6]">
+                  <span className="font-bold text-[#1a1a1a]">Filtros</span>
+                  {(selectedStatus !== 'ALL' || selectedDate) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedStatus('ALL');
+                        setSelectedDate('');
+                        setPage(0);
+                      }}
+                      className="text-[11px] font-semibold text-[#f97316] hover:underline cursor-pointer"
+                    >
+                      Limpar filtros
+                    </button>
+                  )}
                 </div>
-                <div className="py-1 space-y-0.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedStatus('ALL');
-                      setFilterMenuOpen(false);
+
+                {/* Section: Data */}
+                <div className="mb-3">
+                  <label className="block text-[11px] font-semibold text-[#6b7280] mb-1.5">
+                    Filtrar por Data
+                  </label>
+                  <input
+                    type="date"
+                    value={selectedDate}
+                    onChange={(e) => {
+                      setSelectedDate(e.target.value);
                       setPage(0);
                     }}
-                    className={`w-full text-left px-3 py-2 rounded-lg font-medium transition-colors cursor-pointer ${
-                      selectedStatus === 'ALL'
-                        ? 'bg-[#fff1e8] text-[#f97316]'
-                        : 'text-[#374151] hover:bg-[#f9fafb]'
-                    }`}
-                  >
-                    Todos os status
-                  </button>
-                  {(['WAITING', 'PREPARING', 'DELIVERED', 'CANCELLED'] as CanonicalStatus[]).map(
-                    (st) => (
+                    className="w-full border border-[#d1d5db] rounded-lg px-2.5 py-1.5 text-xs text-[#1a1a1a] focus:outline-none focus:ring-1 focus:ring-[#f97316] bg-white"
+                  />
+                  <div className="flex items-center gap-1.5 mt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDate(getTodayIso());
+                        setPage(0);
+                      }}
+                      className="px-2 py-1 text-[10px] font-medium bg-[#f3f4f6] hover:bg-[#e5e7eb] text-[#374151] rounded transition-colors cursor-pointer"
+                    >
+                      Hoje
+                    </button>
+                    {selectedDate && (
                       <button
-                        key={st}
                         type="button"
                         onClick={() => {
-                          setSelectedStatus(st);
-                          setFilterMenuOpen(false);
+                          setSelectedDate('');
                           setPage(0);
                         }}
-                        className={`w-full text-left px-3 py-2 rounded-lg font-medium flex items-center justify-between transition-colors cursor-pointer ${
-                          selectedStatus === st
-                            ? 'bg-[#fff1e8] text-[#f97316]'
-                            : 'text-[#374151] hover:bg-[#f9fafb]'
-                        }`}
+                        className="px-2 py-1 text-[10px] font-medium text-red-600 hover:bg-red-50 rounded transition-colors cursor-pointer"
                       >
-                        <span>{STATUS_DETAILS[st].label}</span>
-                        <span
-                          className={`text-[10px] px-2 py-0.5 rounded-full ${STATUS_DETAILS[st].badgeClass}`}
-                        >
-                          {st === 'WAITING'
-                            ? counts.waiting
-                            : st === 'PREPARING'
-                              ? counts.preparing
-                              : st === 'DELIVERED'
-                                ? counts.delivered
-                                : counts.cancelled}
-                        </span>
+                        Limpar data
                       </button>
-                    ),
-                  )}
+                    )}
+                  </div>
+                </div>
+
+                {/* Section: Status */}
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#6b7280] mb-1.5">
+                    Filtrar por Status
+                  </label>
+                  <div className="space-y-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedStatus('ALL');
+                        setFilterMenuOpen(false);
+                        setPage(0);
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg font-medium transition-colors cursor-pointer ${
+                        selectedStatus === 'ALL'
+                          ? 'bg-[#fff1e8] text-[#f97316]'
+                          : 'text-[#374151] hover:bg-[#f9fafb]'
+                      }`}
+                    >
+                      Todos os status
+                    </button>
+                    {(['WAITING', 'PREPARING', 'DELIVERED', 'CANCELLED'] as CanonicalStatus[]).map(
+                      (st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => {
+                            setSelectedStatus(st);
+                            setFilterMenuOpen(false);
+                            setPage(0);
+                          }}
+                          className={`w-full text-left px-2.5 py-1.5 rounded-lg font-medium flex items-center justify-between transition-colors cursor-pointer ${
+                            selectedStatus === st
+                              ? 'bg-[#fff1e8] text-[#f97316]'
+                              : 'text-[#374151] hover:bg-[#f9fafb]'
+                          }`}
+                        >
+                          <span>{STATUS_DETAILS[st].label}</span>
+                          <span
+                            className={`text-[10px] px-2 py-0.5 rounded-full ${STATUS_DETAILS[st].badgeClass}`}
+                          >
+                            {st === 'WAITING'
+                              ? counts.waiting
+                              : st === 'PREPARING'
+                                ? counts.preparing
+                                : st === 'DELIVERED'
+                                  ? counts.delivered
+                                  : counts.cancelled}
+                          </span>
+                        </button>
+                      ),
+                    )}
+                  </div>
                 </div>
               </div>
             )}
