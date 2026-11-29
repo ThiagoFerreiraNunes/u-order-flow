@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect, useMemo, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { getBills, getBillById, getUsers, getProducts, createBillOrder } from '@/lib/api';
 import { useSession } from '@/lib/use-session';
+import { useNotifications } from '@/lib/notifications';
 import type { BillSummaryResponse } from '@/types/bill';
 import type { UserResponse } from '@/types/user';
 import type { ProductSummaryResponse } from '@/types/product';
@@ -36,11 +37,21 @@ function categoryColor(name: string): string {
   return CATEGORY_COLORS[Math.abs(hash) % CATEGORY_COLORS.length];
 }
 
+type SortOption = 'DEFAULT' | 'PRICE_ASC' | 'PRICE_DESC' | 'NAME_ASC' | 'NAME_DESC';
+
+function parsePrice(priceStr?: string | null): number {
+  if (!priceStr) return 0;
+  const clean = priceStr.replace(/[^\d.,]/g, '').replace(',', '.');
+  const num = parseFloat(clean);
+  return isNaN(num) ? 0 : num;
+}
+
 function NovoPedidoContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const billIdParam = searchParams.get('billId');
   const { id: sessionUserId } = useSession();
+  const { notifyOrderCreatedManually } = useNotifications();
 
   // ─── Form Data ───────────────────────────────────────────────────────────────
   const [bills, setBills] = useState<BillSummaryResponse[]>([]);
@@ -57,7 +68,11 @@ function NovoPedidoContent() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [sortBy, setSortBy] = useState<SortOption>('DEFAULT');
+  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [page, setPage] = useState(0);
+  const filterMenuRef = useRef<HTMLDivElement>(null);
 
   // ─── Load initial data ───────────────────────────────────────────────────────
   useEffect(() => {
@@ -122,19 +137,60 @@ function NovoPedidoContent() {
     return () => { ignore = true; };
   }, [billIdParam, sessionUserId]);
 
+  // Close filter popover on outside click
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (filterMenuRef.current && !filterMenuRef.current.contains(e.target as Node)) {
+        setFilterMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   // ─── Derived state ───────────────────────────────────────────────────────────
   const selectedBill = bills.find((b) => b.id === selectedBillId) ?? null;
 
+  const categoriesWithCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    products.forEach((p) => {
+      const cat = p.productCategory || 'Sem categoria';
+      map.set(cat, (map.get(cat) ?? 0) + 1);
+    });
+    return Array.from(map.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  }, [products]);
+
   const filteredProducts = useMemo(() => {
+    let list = [...products];
+
     const q = search.trim().toLowerCase();
-    if (!q) return products;
-    return products.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        (p.description ?? '').toLowerCase().includes(q) ||
-        (p.productCategory ?? '').toLowerCase().includes(q),
-    );
-  }, [products, search]);
+    if (q) {
+      list = list.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          (p.description ?? '').toLowerCase().includes(q) ||
+          (p.productCategory ?? '').toLowerCase().includes(q),
+      );
+    }
+
+    if (selectedCategory) {
+      list = list.filter((p) => (p.productCategory || 'Sem categoria') === selectedCategory);
+    }
+
+    if (sortBy === 'PRICE_ASC') {
+      list.sort((a, b) => parsePrice(a.price) - parsePrice(b.price));
+    } else if (sortBy === 'PRICE_DESC') {
+      list.sort((a, b) => parsePrice(b.price) - parsePrice(a.price));
+    } else if (sortBy === 'NAME_ASC') {
+      list.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    } else if (sortBy === 'NAME_DESC') {
+      list.sort((a, b) => b.name.localeCompare(a.name, 'pt-BR'));
+    }
+
+    return list;
+  }, [products, search, selectedCategory, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages - 1);
@@ -207,7 +263,7 @@ function NovoPedidoContent() {
     setSaving(true);
     setError('');
     try {
-      await createBillOrder(Number(selectedBillId), {
+      const createdOrder = await createBillOrder(Number(selectedBillId), {
         employeeId: Number(selectedEmployeeId),
         items: cart.map((item) => ({
           productId: item.product.id,
@@ -215,6 +271,17 @@ function NovoPedidoContent() {
           note: (item.note || globalNote).trim() || undefined,
         })),
       });
+      if (createdOrder) {
+        notifyOrderCreatedManually({
+          id: createdOrder.id,
+          status: createdOrder.status,
+          createdAt: createdOrder.createdAt,
+          customer: createdOrder.customer,
+          employee: createdOrder.employee?.name ?? '',
+          restaurantTable: createdOrder.restaurantTable?.number,
+          totalPrice: createdOrder.totalPrice,
+        });
+      }
       if (billIdParam) {
         router.push(`/comandas/${billIdParam}`);
       } else {
@@ -344,31 +411,159 @@ function NovoPedidoContent() {
             </div>
 
             {/* ── Product Search & Table Card ── */}
-            <div className="bg-white rounded-2xl border border-[#e5e7eb] shadow-sm overflow-hidden">
+            <div className="bg-white rounded-2xl border border-[#e5e7eb] shadow-sm relative">
               {/* Search bar */}
-              <div className="flex items-center justify-between px-5 py-4 border-b border-[#f3f4f6]">
-                <div className="relative w-full max-w-xs sm:w-80">
-                  <svg
-                    className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#4b5563]"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2.2}
-                  >
-                    <circle cx="11" cy="11" r="8" />
-                    <line x1="21" y1="21" x2="16.65" y2="16.65" strokeLinecap="round" />
-                  </svg>
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-                    placeholder="Pesquisar"
-                    className="w-full pl-9 pr-3 py-2 text-sm text-[#1a1a1a] placeholder:text-[#6b7280] border border-[#e2e8f0] rounded-md focus:outline-none focus:ring-1 focus:ring-[#f97316] focus:border-[#f97316] bg-white transition-colors"
-                  />
+              <div className="flex items-center justify-between px-5 py-4 border-b border-[#f3f4f6] gap-3 flex-wrap rounded-t-2xl">
+                <div className="flex items-center gap-3 flex-wrap flex-1 min-w-[240px]">
+                  <div className="relative w-full max-w-xs sm:w-80">
+                    <svg
+                      className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#4b5563]"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2.2}
+                    >
+                      <circle cx="11" cy="11" r="8" />
+                      <line x1="21" y1="21" x2="16.65" y2="16.65" strokeLinecap="round" />
+                    </svg>
+                    <input
+                      type="text"
+                      value={search}
+                      onChange={(e) => { setSearch(e.target.value); setPage(0); }}
+                      placeholder="Pesquisar"
+                      className="w-full pl-9 pr-3 py-2 text-sm text-[#1a1a1a] placeholder:text-[#6b7280] border border-[#e2e8f0] rounded-md focus:outline-none focus:ring-1 focus:ring-[#f97316] focus:border-[#f97316] bg-white transition-colors"
+                    />
+                  </div>
+
+                  {/* Active Category Badge */}
+                  {selectedCategory && (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#fff1e8] border border-[#fde0cf] text-[#ea580c] text-xs rounded-lg font-semibold shadow-xs">
+                      <span>Categoria: {selectedCategory}</span>
+                      <button
+                        type="button"
+                        onClick={() => { setSelectedCategory(''); setPage(0); }}
+                        className="hover:text-red-700 transition-colors cursor-pointer ml-0.5"
+                        title="Remover filtro de categoria"
+                      >
+                        ✕
+                      </button>
+                    </span>
+                  )}
                 </div>
-                <svg className="w-5 h-5 text-[#374151]" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z" />
-                </svg>
+
+                {/* Filter Funnel Button & Popover */}
+                <div className="relative" ref={filterMenuRef}>
+                  <button
+                    type="button"
+                    onClick={() => setFilterMenuOpen((v) => !v)}
+                    className={`p-2 transition-colors cursor-pointer rounded-lg relative ${
+                      selectedCategory || sortBy !== 'DEFAULT'
+                        ? 'text-[#f97316] bg-[#fff1e8]'
+                        : 'text-[#374151] hover:text-[#1a1a1a] hover:bg-gray-100'
+                    }`}
+                    aria-label="Filtrar itens"
+                    title="Filtrar por categoria e ordenação"
+                  >
+                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z" />
+                    </svg>
+                    {(selectedCategory || sortBy !== 'DEFAULT') && (
+                      <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#f97316]" />
+                    )}
+                  </button>
+
+                  {filterMenuOpen && (
+                    <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-[#e5e7eb] p-3 z-50 text-xs">
+                      {/* Popover Header */}
+                      <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#f3f4f6]">
+                        <span className="font-bold text-[#1a1a1a]">Filtros</span>
+                        {(selectedCategory || sortBy !== 'DEFAULT') && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedCategory('');
+                              setSortBy('DEFAULT');
+                              setPage(0);
+                            }}
+                            className="text-[11px] font-semibold text-[#f97316] hover:underline cursor-pointer"
+                          >
+                            Limpar filtros
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Section: Ordenação */}
+                      <div className="mb-3">
+                        <label className="block text-[11px] font-semibold text-[#6b7280] mb-1.5">
+                          Ordenar por
+                        </label>
+                        <select
+                          value={sortBy}
+                          onChange={(e) => {
+                            setSortBy(e.target.value as SortOption);
+                            setPage(0);
+                          }}
+                          className="w-full border border-[#d1d5db] rounded-lg px-2.5 py-1.5 text-xs text-[#1a1a1a] focus:outline-none focus:ring-1 focus:ring-[#f97316] bg-white cursor-pointer"
+                        >
+                          <option value="DEFAULT">Padrão</option>
+                          <option value="PRICE_ASC">Menor Preço</option>
+                          <option value="PRICE_DESC">Maior Preço</option>
+                          <option value="NAME_ASC">Nome (A - Z)</option>
+                          <option value="NAME_DESC">Nome (Z - A)</option>
+                        </select>
+                      </div>
+
+                      {/* Section: Categorias */}
+                      <div>
+                        <label className="block text-[11px] font-semibold text-[#6b7280] mb-1.5">
+                          Filtrar por Categoria
+                        </label>
+                        <div className="space-y-0.5 max-h-48 overflow-y-auto">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedCategory('');
+                              setFilterMenuOpen(false);
+                              setPage(0);
+                            }}
+                            className={`w-full text-left px-2.5 py-1.5 rounded-lg font-medium transition-colors cursor-pointer flex items-center justify-between ${
+                              selectedCategory === ''
+                                ? 'bg-[#fff1e8] text-[#f97316]'
+                                : 'text-[#374151] hover:bg-[#f9fafb]'
+                            }`}
+                          >
+                            <span>Todas as categorias</span>
+                            <span className="text-[10px] text-gray-400">
+                              {products.length}
+                            </span>
+                          </button>
+
+                          {categoriesWithCounts.map(({ name, count }) => (
+                            <button
+                              key={name}
+                              type="button"
+                              onClick={() => {
+                                setSelectedCategory(name);
+                                setFilterMenuOpen(false);
+                                setPage(0);
+                              }}
+                              className={`w-full text-left px-2.5 py-1.5 rounded-lg font-medium flex items-center justify-between transition-colors cursor-pointer ${
+                                selectedCategory === name
+                                  ? 'bg-[#fff1e8] text-[#f97316]'
+                                  : 'text-[#374151] hover:bg-[#f9fafb]'
+                              }`}
+                            >
+                              <span className="truncate pr-2">{name}</span>
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 text-[#4b5563]">
+                                {count}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Table */}
@@ -472,7 +667,7 @@ function NovoPedidoContent() {
               </div>
 
               {/* Pagination footer */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-5 py-4 border-t border-[#f3f4f6]">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-5 py-4 border-t border-[#f3f4f6] rounded-b-2xl">
                 <div className="flex-1 text-center text-xs text-[#6b7280]">
                   {filteredProducts.length === 0
                     ? 'Nenhum registro'

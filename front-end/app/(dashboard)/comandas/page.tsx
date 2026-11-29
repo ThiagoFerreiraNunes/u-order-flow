@@ -292,6 +292,7 @@ export default function ComandasPage() {
   }, [filterDate, page]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchBills(false);
   }, [fetchBills, reloadTrigger]);
 
@@ -428,9 +429,9 @@ export default function ComandasPage() {
       )}
 
       {/* Main card */}
-      <div className="bg-white rounded-xl shadow-sm border border-[#e5e7eb] overflow-hidden">
+      <div className="bg-white rounded-xl shadow-sm border border-[#e5e7eb] relative">
         {/* Search & Filter row */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[#f3f4f6] gap-3 flex-wrap">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[#f3f4f6] gap-3 flex-wrap rounded-t-xl">
           <div className="flex items-center gap-3 flex-wrap flex-1 min-w-[240px]">
             <div className="relative w-full max-w-xs sm:w-80">
               <svg
@@ -490,7 +491,7 @@ export default function ComandasPage() {
             </button>
 
             {filterMenuOpen && (
-              <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-lg border border-[#e5e7eb] p-3 z-20 text-xs">
+              <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-[#e5e7eb] p-3 z-50 text-xs">
                 {/* Popover Header */}
                 <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#f3f4f6]">
                   <span className="font-bold text-[#1a1a1a]">Filtros</span>
@@ -809,7 +810,7 @@ export default function ComandasPage() {
         </div>
 
         {/* Pagination footer */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 border-t border-[#f3f4f6]">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 border-t border-[#f3f4f6] rounded-b-xl">
           <div className="flex-1 text-center sm:text-center text-xs text-[#6b7280]">
             {total === 0 ? 'Nenhum registro' : `Mostrando ${rangeStart} a ${rangeEnd} de ${total} registros`}
           </div>

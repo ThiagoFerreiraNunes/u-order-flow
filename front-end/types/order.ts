@@ -2,7 +2,7 @@ import type { ProductSummaryResponse } from './product';
 import type { RestaurantTableResponse } from './table';
 import type { UserResponse } from './user';
 
-export type OrderStatus = 'WAITING' | 'PREPARING' | 'DELIVERED' | 'CANCELLED';
+export type OrderStatus = 'WAITING' | 'PREPARING' | 'READY' | 'DELIVERED' | 'CANCELLED';
 
 export interface OrderItemCreateRequest {
   productId: number;

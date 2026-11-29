@@ -422,6 +422,13 @@ export async function prepareOrder(id: number): Promise<OrderDetailsResponse> {
   });
 }
 
+/** PATCH /api/orders/{id}/ready */
+export async function markOrderReady(id: number): Promise<OrderDetailsResponse> {
+  return apiFetch<OrderDetailsResponse>(`/api/orders/${id}/ready`, {
+    method: 'PATCH',
+  });
+}
+
 /** PATCH /api/orders/{id}/deliver */
 export async function deliverOrder(id: number): Promise<OrderDetailsResponse> {
   return apiFetch<OrderDetailsResponse>(`/api/orders/${id}/deliver`, {
