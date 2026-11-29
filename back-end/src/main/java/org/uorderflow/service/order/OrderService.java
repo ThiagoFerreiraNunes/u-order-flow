@@ -119,6 +119,13 @@ public class OrderService {
     }
 
     @Transactional
+    public OrderDetailsResponseDTO markAsReady(Long id){
+        Order order = orderValidation.validateOrder(id, OrderAction.READY);
+        order.markAsReady();
+        return new OrderDetailsResponseDTO(order);
+    }
+
+    @Transactional
     public OrderDetailsResponseDTO deliverOrder(Long id){
         Order order = orderValidation.validateOrder(id, OrderAction.DELIVER);
         order.deliverOrder();

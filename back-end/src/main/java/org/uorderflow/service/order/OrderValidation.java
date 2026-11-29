@@ -37,14 +37,19 @@ public class OrderValidation {
                     throw new BusinessRuleException("An order can only be prepared if its status is WAITING.");
                 }
             }
-            case DELIVER -> {
+            case READY -> {
                 if(order.getStatus() != OrderStatus.PREPARING){
-                    throw new BusinessRuleException("An order can only be delivered if its status is PREPARING.");
+                    throw new BusinessRuleException("An order can only be marked as ready if its status is PREPARING.");
+                }
+            }
+            case DELIVER -> {
+                if(order.getStatus() != OrderStatus.READY){
+                    throw new BusinessRuleException("An order can only be delivered if its status is READY.");
                 }
             }
             case CANCEL -> {
-                if(order.getStatus() == OrderStatus.DELIVERED){
-                    throw new BusinessRuleException("An order cannot be cancelled if its status is DELIVERED.");
+                if(order.getStatus() == OrderStatus.DELIVERED || order.getStatus() == OrderStatus.READY){
+                    throw new BusinessRuleException("An order cannot be cancelled if its status is DELIVERED or READY.");
                 }
             }
         }
