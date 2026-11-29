@@ -7,6 +7,7 @@ import {
   getOrderById,
   updateOrder,
   prepareOrder,
+  markOrderReady,
   deliverOrder,
   cancelOrder,
   getProducts,
@@ -24,11 +25,12 @@ import type { UserResponse } from '@/types/user';
 const PAGE_SIZE = 10;
 const ITEMS_PAGE_SIZE = 4;
 
-type CanonicalStatus = 'WAITING' | 'PREPARING' | 'DELIVERED' | 'CANCELLED';
+type CanonicalStatus = 'WAITING' | 'PREPARING' | 'READY' | 'DELIVERED' | 'CANCELLED';
 
 function normalizeStatus(status?: string | null): CanonicalStatus {
   if (!status) return 'WAITING';
   const s = status.toLowerCase();
+  if (s.includes('ready') || s.includes('pronto') || s === 'ready') return 'READY';
   if (s.includes('await') || s.includes('aguardando') || s === 'waiting') return 'WAITING';
   if (s.includes('prepar') || s.includes('andamento') || s === 'preparing') return 'PREPARING';
   if (s.includes('deliver') || s.includes('entregue') || s === 'delivered') return 'DELIVERED';
@@ -54,6 +56,11 @@ const STATUS_DETAILS: Record<
     cardLabel: 'Em Andamento',
     badgeClass: 'bg-[#fef9c3] text-[#ca8a04] border border-[#fef08a]',
   },
+  READY: {
+    label: 'Pronto',
+    cardLabel: 'Prontos',
+    badgeClass: 'bg-[#e0e7ff] text-[#4f46e5] border border-[#c7d2fe]',
+  },
   DELIVERED: {
     label: 'Entregue',
     cardLabel: 'Entregues',
@@ -67,6 +74,7 @@ const STATUS_DETAILS: Record<
 };
 
 import { getErrorMessage, USER_ROLE_LABELS, formatDateBR, getTodayIso } from '@/lib/formatters';
+import { useNotifications } from '@/lib/notifications';
 
 // ─── Modal Detalhes / Edição de Pedido ───────────────────────────────────────
 interface OrderModalProps {
@@ -148,6 +156,7 @@ function OrderModal({
   onSaved,
   onActionComplete,
 }: OrderModalProps) {
+  const { notifyOrderReadyManually } = useNotifications();
   const [order, setOrder] = useState<OrderDetailsResponse | null>(null);
   const [products, setProducts] = useState<ProductSummaryResponse[]>([]);
   const [employees, setEmployees] = useState<UserResponse[]>([]);
@@ -240,11 +249,25 @@ function OrderModal({
     }
   }
 
-  async function handleAdvanceStatus(action: 'prepare' | 'deliver' | 'cancel') {
+  async function handleAdvanceStatus(action: 'prepare' | 'ready' | 'deliver' | 'cancel') {
     setActionLoading(true);
     setError('');
     try {
       if (action === 'prepare') await prepareOrder(orderId);
+      else if (action === 'ready') {
+        const readyOrder = await markOrderReady(orderId);
+        if (readyOrder) {
+          notifyOrderReadyManually({
+            id: readyOrder.id,
+            status: readyOrder.status,
+            createdAt: readyOrder.createdAt,
+            customer: readyOrder.customer,
+            employee: readyOrder.employee?.name ?? '',
+            restaurantTable: readyOrder.restaurantTable?.number,
+            totalPrice: readyOrder.totalPrice,
+          });
+        }
+      }
       else if (action === 'deliver') await deliverOrder(orderId);
       else await cancelOrder(orderId);
       onActionComplete();
@@ -421,6 +444,16 @@ function OrderModal({
                 {canonicalStatus === 'PREPARING' && (
                   <button
                     type="button"
+                    onClick={() => handleAdvanceStatus('ready')}
+                    disabled={actionLoading}
+                    className="px-3.5 py-2 text-xs font-bold bg-[#4f46e5] hover:bg-[#4338ca] text-white rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    Marcar como Pronto
+                  </button>
+                )}
+                {canonicalStatus === 'READY' && (
+                  <button
+                    type="button"
                     onClick={() => handleAdvanceStatus('deliver')}
                     disabled={actionLoading}
                     className="px-3.5 py-2 text-xs font-bold bg-[#16a34a] hover:bg-[#15803d] text-white rounded-xl transition-colors cursor-pointer disabled:opacity-50"
@@ -428,7 +461,7 @@ function OrderModal({
                     Marcar como Entregue
                   </button>
                 )}
-                {canonicalStatus !== 'CANCELLED' && canonicalStatus !== 'DELIVERED' && canEditOrder && (
+                {(canonicalStatus === 'WAITING' || canonicalStatus === 'PREPARING') && canEditOrder && (
                   <button
                     type="button"
                     onClick={() => handleAdvanceStatus('cancel')}
@@ -624,6 +657,7 @@ export default function PedidosPage() {
   }, [selectedDate]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchOrders(false);
   }, [fetchOrders, reloadTrigger]);
 
@@ -653,6 +687,7 @@ export default function PedidosPage() {
   const counts = useMemo(() => {
     let waiting = 0;
     let preparing = 0;
+    let ready = 0;
     let delivered = 0;
     let cancelled = 0;
 
@@ -660,11 +695,12 @@ export default function PedidosPage() {
       const status = normalizeStatus(o.status);
       if (status === 'WAITING') waiting++;
       else if (status === 'PREPARING') preparing++;
+      else if (status === 'READY') ready++;
       else if (status === 'DELIVERED') delivered++;
       else if (status === 'CANCELLED') cancelled++;
     });
 
-    return { waiting, preparing, delivered, cancelled };
+    return { waiting, preparing, ready, delivered, cancelled };
   }, [orders]);
 
   // Client-side search and status filter
@@ -744,18 +780,18 @@ export default function PedidosPage() {
         )}
       </div>
 
-      {/* ─── 4 Metric Cards (Aguardando, Em Andamento, Entregues, Cancelados) ─── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+      {/* ─── 5 Metric Cards (Aguardando, Em Andamento, Prontos, Entregues, Cancelados) ─── */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
         {/* Card 1: Aguardando */}
         <div
           onClick={() => handleCardClick('WAITING')}
-          className={`bg-white rounded-2xl p-5 sm:p-6 border transition-all cursor-pointer shadow-sm hover:shadow ${
+          className={`bg-white rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer shadow-sm hover:shadow ${
             selectedStatus === 'WAITING'
               ? 'border-[#0284c7] ring-2 ring-[#e0f2fe]'
               : 'border-[#e5e7eb] hover:border-gray-300'
           }`}
         >
-          <div className="flex items-center gap-3 mb-3">
+          <div className="flex items-center gap-2.5 mb-2.5">
             {/* Blue spinner / loading dots icon */}
             <div className="w-8 h-8 rounded-full bg-[#f0f9ff] flex items-center justify-center shrink-0">
               <svg className="w-5 h-5 text-[#0284c7] animate-spin" viewBox="0 0 24 24" fill="none">
@@ -774,21 +810,21 @@ export default function PedidosPage() {
                 />
               </svg>
             </div>
-            <span className="text-sm font-medium text-[#4b5563]">Aguardando</span>
+            <span className="text-xs sm:text-sm font-medium text-[#4b5563]">Aguardando</span>
           </div>
-          <p className="text-2xl sm:text-3xl font-bold text-[#1a1a1a] ml-1">{counts.waiting}</p>
+          <p className="text-xl sm:text-2xl font-bold text-[#1a1a1a] ml-1">{counts.waiting}</p>
         </div>
 
         {/* Card 2: Em Andamento */}
         <div
           onClick={() => handleCardClick('PREPARING')}
-          className={`bg-white rounded-2xl p-5 sm:p-6 border transition-all cursor-pointer shadow-sm hover:shadow ${
+          className={`bg-white rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer shadow-sm hover:shadow ${
             selectedStatus === 'PREPARING'
               ? 'border-[#ca8a04] ring-2 ring-[#fef9c3]'
               : 'border-[#e5e7eb] hover:border-gray-300'
           }`}
         >
-          <div className="flex items-center gap-3 mb-3">
+          <div className="flex items-center gap-2.5 mb-2.5">
             {/* Hourglass icon */}
             <div className="w-8 h-8 rounded-full bg-[#fefce8] flex items-center justify-center shrink-0">
               <svg
@@ -806,21 +842,50 @@ export default function PedidosPage() {
                 <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" />
               </svg>
             </div>
-            <span className="text-sm font-medium text-[#4b5563]">Em Andamento</span>
+            <span className="text-xs sm:text-sm font-medium text-[#4b5563]">Em Andamento</span>
           </div>
-          <p className="text-2xl sm:text-3xl font-bold text-[#1a1a1a] ml-1">{counts.preparing}</p>
+          <p className="text-xl sm:text-2xl font-bold text-[#1a1a1a] ml-1">{counts.preparing}</p>
         </div>
 
-        {/* Card 3: Entregues */}
+        {/* Card 3: Prontos */}
+        <div
+          onClick={() => handleCardClick('READY')}
+          className={`bg-white rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer shadow-sm hover:shadow ${
+            selectedStatus === 'READY'
+              ? 'border-[#4f46e5] ring-2 ring-[#e0e7ff]'
+              : 'border-[#e5e7eb] hover:border-gray-300'
+          }`}
+        >
+          <div className="flex items-center gap-2.5 mb-2.5">
+            <div className="w-8 h-8 rounded-full bg-[#eef2ff] flex items-center justify-center shrink-0">
+              <svg
+                className="w-5 h-5 text-[#4f46e5]"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+            </div>
+            <span className="text-xs sm:text-sm font-medium text-[#4b5563]">Prontos</span>
+          </div>
+          <p className="text-xl sm:text-2xl font-bold text-[#1a1a1a] ml-1">{counts.ready}</p>
+        </div>
+
+        {/* Card 4: Entregues */}
         <div
           onClick={() => handleCardClick('DELIVERED')}
-          className={`bg-white rounded-2xl p-5 sm:p-6 border transition-all cursor-pointer shadow-sm hover:shadow ${
+          className={`bg-white rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer shadow-sm hover:shadow ${
             selectedStatus === 'DELIVERED'
               ? 'border-[#16a34a] ring-2 ring-[#dcfce7]'
               : 'border-[#e5e7eb] hover:border-gray-300'
           }`}
         >
-          <div className="flex items-center gap-3 mb-3">
+          <div className="flex items-center gap-2.5 mb-2.5">
             {/* Package / Box icon */}
             <div className="w-8 h-8 rounded-full bg-[#f0fdf4] flex items-center justify-center shrink-0">
               <svg
@@ -838,21 +903,21 @@ export default function PedidosPage() {
                 <path d="M12 22V12" />
               </svg>
             </div>
-            <span className="text-sm font-medium text-[#4b5563]">Entregues</span>
+            <span className="text-xs sm:text-sm font-medium text-[#4b5563]">Entregues</span>
           </div>
-          <p className="text-2xl sm:text-3xl font-bold text-[#1a1a1a] ml-1">{counts.delivered}</p>
+          <p className="text-xl sm:text-2xl font-bold text-[#1a1a1a] ml-1">{counts.delivered}</p>
         </div>
 
-        {/* Card 4: Cancelados */}
+        {/* Card 5: Cancelados */}
         <div
           onClick={() => handleCardClick('CANCELLED')}
-          className={`bg-white rounded-2xl p-5 sm:p-6 border transition-all cursor-pointer shadow-sm hover:shadow ${
+          className={`bg-white rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer shadow-sm hover:shadow ${
             selectedStatus === 'CANCELLED'
               ? 'border-[#dc2626] ring-2 ring-[#fee2e2]'
               : 'border-[#e5e7eb] hover:border-gray-300'
           }`}
         >
-          <div className="flex items-center gap-3 mb-3">
+          <div className="flex items-center gap-2.5 mb-2.5">
             {/* Ban / Cancel circle icon */}
             <div className="w-8 h-8 rounded-full bg-[#fef2f2] flex items-center justify-center shrink-0">
               <svg
@@ -868,16 +933,16 @@ export default function PedidosPage() {
                 <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
               </svg>
             </div>
-            <span className="text-sm font-medium text-[#4b5563]">Cancelados</span>
+            <span className="text-xs sm:text-sm font-medium text-[#4b5563]">Cancelados</span>
           </div>
-          <p className="text-2xl sm:text-3xl font-bold text-[#1a1a1a] ml-1">{counts.cancelled}</p>
+          <p className="text-xl sm:text-2xl font-bold text-[#1a1a1a] ml-1">{counts.cancelled}</p>
         </div>
       </div>
 
       {/* ─── Main White Table Container ─── */}
-      <div className="bg-white rounded-2xl shadow-sm border border-[#e5e7eb] overflow-hidden">
+      <div className="bg-white rounded-2xl shadow-sm border border-[#e5e7eb] relative">
         {/* Search & Filter Top Bar */}
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[#f3f4f6] gap-3 flex-wrap">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[#f3f4f6] gap-3 flex-wrap rounded-t-2xl">
           {/* Search box and active filters */}
           <div className="flex items-center gap-3 flex-wrap flex-1 min-w-[240px]">
             <div className="relative w-full max-w-xs sm:w-80">
@@ -948,7 +1013,7 @@ export default function PedidosPage() {
             </button>
 
             {filterMenuOpen && (
-              <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-lg border border-[#e5e7eb] p-3 z-20 text-xs">
+              <div className="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-xl border border-[#e5e7eb] p-3 z-50 text-xs">
                 {/* Popover Header */}
                 <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#f3f4f6]">
                   <span className="font-bold text-[#1a1a1a]">Filtros</span>
@@ -1028,7 +1093,7 @@ export default function PedidosPage() {
                     >
                       Todos os status
                     </button>
-                    {(['WAITING', 'PREPARING', 'DELIVERED', 'CANCELLED'] as CanonicalStatus[]).map(
+                    {(['WAITING', 'PREPARING', 'READY', 'DELIVERED', 'CANCELLED'] as CanonicalStatus[]).map(
                       (st) => (
                         <button
                           key={st}
@@ -1052,9 +1117,11 @@ export default function PedidosPage() {
                               ? counts.waiting
                               : st === 'PREPARING'
                                 ? counts.preparing
-                                : st === 'DELIVERED'
-                                  ? counts.delivered
-                                  : counts.cancelled}
+                                : st === 'READY'
+                                  ? counts.ready
+                                  : st === 'DELIVERED'
+                                    ? counts.delivered
+                                    : counts.cancelled}
                           </span>
                         </button>
                       ),
@@ -1305,7 +1372,7 @@ export default function PedidosPage() {
         </div>
 
         {/* ─── Pagination Footer ─── */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 border-t border-[#f3f4f6]">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 border-t border-[#f3f4f6] rounded-b-2xl">
           {/* Centered record count: matches "Mostrando 1 a 4 de 4 registros" */}
           <div className="flex-1 text-center sm:text-center text-xs text-[#6b7280]">
             {totalRecords === 0

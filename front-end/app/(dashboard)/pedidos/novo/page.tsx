@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import { getBills, getBillById, getUsers, getProducts, createBillOrder } from '@/lib/api';
 import { useSession } from '@/lib/use-session';
+import { useNotifications } from '@/lib/notifications';
 import type { BillSummaryResponse } from '@/types/bill';
 import type { UserResponse } from '@/types/user';
 import type { ProductSummaryResponse } from '@/types/product';
@@ -41,6 +42,7 @@ function NovoPedidoContent() {
   const searchParams = useSearchParams();
   const billIdParam = searchParams.get('billId');
   const { id: sessionUserId } = useSession();
+  const { notifyOrderCreatedManually } = useNotifications();
 
   // ─── Form Data ───────────────────────────────────────────────────────────────
   const [bills, setBills] = useState<BillSummaryResponse[]>([]);
@@ -207,7 +209,7 @@ function NovoPedidoContent() {
     setSaving(true);
     setError('');
     try {
-      await createBillOrder(Number(selectedBillId), {
+      const createdOrder = await createBillOrder(Number(selectedBillId), {
         employeeId: Number(selectedEmployeeId),
         items: cart.map((item) => ({
           productId: item.product.id,
@@ -215,6 +217,17 @@ function NovoPedidoContent() {
           note: (item.note || globalNote).trim() || undefined,
         })),
       });
+      if (createdOrder) {
+        notifyOrderCreatedManually({
+          id: createdOrder.id,
+          status: createdOrder.status,
+          createdAt: createdOrder.createdAt,
+          customer: createdOrder.customer,
+          employee: createdOrder.employee?.name ?? '',
+          restaurantTable: createdOrder.restaurantTable?.number,
+          totalPrice: createdOrder.totalPrice,
+        });
+      }
       if (billIdParam) {
         router.push(`/comandas/${billIdParam}`);
       } else {

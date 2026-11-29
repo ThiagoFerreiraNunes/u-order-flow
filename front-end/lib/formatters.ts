@@ -27,6 +27,8 @@ export const ORDER_STATUS_LABELS: Record<string, string> = {
   'Awaiting preparation': 'Aguardando',
   PREPARING: 'Em Andamento',
   Preparing: 'Em Andamento',
+  READY: 'Pronto',
+  'Ready for delivery': 'Pronto',
   DELIVERED: 'Entregue',
   Delivered: 'Entregue',
   CANCELLED: 'Cancelado',

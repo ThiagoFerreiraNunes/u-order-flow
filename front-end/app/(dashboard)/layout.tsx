@@ -6,6 +6,8 @@ import { usePathname } from 'next/navigation';
 import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { logout, getUserEmail, getInitials } from '@/lib/auth';
 import { useSession } from '@/lib/use-session';
+import { NotificationsProvider } from '@/lib/notifications';
+import { NotificationsDropdown } from './notifications-dropdown';
 
 // ─── Nav items (matches prototype sidebar) ──────────────────────────────────
 const NAV_ITEMS = [
@@ -105,44 +107,47 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const initials = getInitials(userEmail);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#ebebeb]">
-      {/* ── Top header bar (full width across top) ───────────────────────── */}
-      <header className="h-[60px] bg-[#3c3c3c] flex items-center justify-between px-4 sm:px-6 shrink-0 sticky top-0 z-30 shadow-sm">
-        {/* Left: Brand logo */}
-        <div className="flex items-center gap-3">
-          {/* Mobile hamburger button */}
-          <button
-            type="button"
-            id="header-mobile-menu-btn"
-            onClick={() => setSidebarOpen((v) => !v)}
-            aria-label="Abrir menu lateral"
-            className="md:hidden text-gray-300 hover:text-white transition-colors p-1"
-          >
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <line x1="3" y1="6" x2="21" y2="6" strokeLinecap="round" />
-              <line x1="3" y1="12" x2="21" y2="12" strokeLinecap="round" />
-              <line x1="3" y1="18" x2="21" y2="18" strokeLinecap="round" />
-            </svg>
-          </button>
+    <NotificationsProvider>
+      <div className="min-h-screen flex flex-col bg-[#ebebeb]">
+        {/* ── Top header bar (full width across top) ───────────────────────── */}
+        <header className="h-[60px] bg-[#3c3c3c] flex items-center justify-between px-4 sm:px-6 shrink-0 sticky top-0 z-30 shadow-sm">
+          {/* Left: Brand logo */}
+          <div className="flex items-center gap-3">
+            {/* Mobile hamburger button */}
+            <button
+              type="button"
+              id="header-mobile-menu-btn"
+              onClick={() => setSidebarOpen((v) => !v)}
+              aria-label="Abrir menu lateral"
+              className="md:hidden text-gray-300 hover:text-white transition-colors p-1"
+            >
+              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <line x1="3" y1="6" x2="21" y2="6" strokeLinecap="round" />
+                <line x1="3" y1="12" x2="21" y2="12" strokeLinecap="round" />
+                <line x1="3" y1="18" x2="21" y2="18" strokeLinecap="round" />
+              </svg>
+            </button>
 
-          <Link href="/inicio" className="flex items-center gap-2.5">
-            <div className="w-9 h-9 relative flex items-center justify-center">
-              <Image
-                src="/logo-uorder.png"
-                alt="UOrderFlow Logo"
-                width={36}
-                height={36}
-                className="object-contain"
-                priority
-              />
-            </div>
-          </Link>
-        </div>
+            <Link href="/inicio" className="flex items-center gap-2.5">
+              <div className="w-9 h-9 relative flex items-center justify-center">
+                <Image
+                  src="/logo-uorder.png"
+                  alt="UOrderFlow Logo"
+                  width={36}
+                  height={36}
+                  className="object-contain"
+                  priority
+                />
+              </div>
+            </Link>
+          </div>
 
-        {/* Right actions: Avatar */}
-        <div className="flex items-center gap-4 sm:gap-5">
-          {/* User avatar circle (White circle with dark bold text) */}
-          <div className="relative" ref={menuRef}>
+          {/* Right actions: Notifications & Avatar */}
+          <div className="flex items-center gap-3 sm:gap-4">
+            <NotificationsDropdown />
+
+            {/* User avatar circle (White circle with dark bold text) */}
+            <div className="relative" ref={menuRef}>
             <button
               id="header-user-menu-btn"
               onClick={() => setUserMenuOpen((v) => !v)}
@@ -231,5 +236,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </main>
       </div>
     </div>
+  </NotificationsProvider>
   );
 }
