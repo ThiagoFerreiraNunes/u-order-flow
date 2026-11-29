@@ -66,10 +66,12 @@ public class Order {
         this.status = OrderStatus.PREPARING;
     }
 
+    public void markAsReady(){
+        this.status = OrderStatus.READY;
+    }
+
     public void deliverOrder(){
         this.status = OrderStatus.DELIVERED;
         this.deliveredAt = LocalDateTime.now();
     }
-
-
 }

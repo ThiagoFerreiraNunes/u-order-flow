@@ -61,6 +61,11 @@ public class OrderController {
         return ResponseEntity.ok(orderService.prepareOrder(id));
     }
 
+    @PatchMapping("/{id}/ready")
+    public ResponseEntity<OrderDetailsResponseDTO> markAsReady(@PathVariable Long id){
+        return ResponseEntity.ok(orderService.markAsReady(id));
+    }
+
     @PatchMapping("/{id}/deliver")
     public ResponseEntity<OrderDetailsResponseDTO> deliverOrder(@PathVariable Long id){
         return ResponseEntity.ok(orderService.deliverOrder(id));

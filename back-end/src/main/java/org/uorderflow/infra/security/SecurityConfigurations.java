@@ -89,7 +89,7 @@ public class SecurityConfigurations {
                     authorize.requestMatchers("/api/bills/**").hasRole("ADMIN");
 
                     // Orders
-                    authorize.requestMatchers(HttpMethod.PATCH, "/api/orders/*/prepare").hasAnyRole("ADMIN", "WAITER", "CASHIER", "COOK");
+                    authorize.requestMatchers(HttpMethod.PATCH, "/api/orders/*/prepare", "/api/orders/*/ready").hasAnyRole("ADMIN", "WAITER", "CASHIER", "COOK");
                     authorize.requestMatchers(HttpMethod.GET, "/api/orders/**").hasAnyRole("ADMIN", "WAITER", "CASHIER", "COOK");
                     authorize.requestMatchers(HttpMethod.PATCH,
                             "/api/orders/*/cancel",
