@@ -1,13 +1,10 @@
 package org.uorderflow.repository;
 
 import jakarta.persistence.EntityManager;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.test.context.ActiveProfiles;
 import org.uorderflow.dto.user.UserRegisterDTO;
 import org.uorderflow.enums.user.UserRole;
@@ -18,116 +15,36 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DataJpaTest
 @ActiveProfiles("test")
 class UserRepositoryTest {
+    @Autowired EntityManager entityManager;
+    @Autowired UserRepository repository;
 
-    @Autowired private EntityManager entityManager;
-    @Autowired private UserRepository userRepository;
+    @Test void searchesByNameCaseInsensitivelyAndPagesResults() {
+        persist("Thiago", "thiago@test.com", UserRole.ADMIN);
+        persist("Thiago Silva", "silva@test.com", UserRole.WAITER);
+        persist("Maria", "maria@test.com", UserRole.COOK);
+        entityManager.flush();
 
-    @Test
-    @DisplayName("Should return a page of active users filtered by name")
-    void shouldFindAllPagedByNameAndIsDeletedFalse() {
-        setupMockUsers();
-
-        Pageable pageable = PageRequest.of(0, 10);
-        Page<User> result = userRepository.findAllPagedByName("Thiago", false, pageable);
-
-        assertThat(result).isNotEmpty();
-        assertThat(result.getContent()).hasSize(1);
+        var page = repository.findAllPagedByName("thiago", PageRequest.of(0, 1));
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(page.getContent()).hasSize(1);
     }
 
-    @Test
-    @DisplayName("Should return an empty page when searching by a non-existent username")
-    void shouldNotFindAllPagedByNameAndIsDeletedFalse() {
-        setupMockUsers();
+    @Test void excludesRequestedRoleAndFindsEmailAndDuplicateEmail() {
+        User admin = persist("Admin", "admin@test.com", UserRole.ADMIN);
+        persist("Waiter", "waiter@test.com", UserRole.WAITER);
+        entityManager.flush();
 
-        Pageable pageable = PageRequest.of(0, 10);
-        Page<User> result = userRepository.findAllPagedByName("Harry", false, pageable);
-
-        assertThat(result).isEmpty();
+        assertThat(repository.findAllPagedExcludingRole(UserRole.ADMIN, PageRequest.of(0, 10)).getContent())
+                .extracting(User::getRole).containsExactly(UserRole.WAITER);
+        assertThat(repository.findByEmail("admin@test.com").getUsername()).isEqualTo("admin@test.com");
+        assertThat(repository.existsByEmail("admin@test.com")).isTrue();
+        assertThat(repository.existsByEmailAndIdNot("admin@test.com", admin.getId())).isFalse();
+        assertThat(repository.existsByEmailAndIdNot("admin@test.com", 999L)).isTrue();
     }
 
-    @Test
-    @DisplayName("Should return a page of deleted users filtered by name")
-    void shouldFindAllPagedByNameAndIsDeletedTrue() {
-        setupMockUsers();
-
-        Pageable pageable = PageRequest.of(0, 10);
-        Page<User> result = userRepository.findAllPagedByName("Lucas", true, pageable);
-
-        assertThat(result).isNotEmpty();
-        assertThat(result.getContent()).hasSize(1);
-        assertThat(result.getContent().get(0).getName()).isEqualTo("Lucas");
-    }
-
-    @Test
-    @DisplayName("Should return a page with all active (non-deleted) users")
-    void shouldFindAllPagedByIsDeletedFalse() {
-        setupMockUsers();
-
-        Pageable pageable = PageRequest.of(0, 10);
-        Page<User> result = userRepository.findAllPaged(false, pageable);
-
-        assertThat(result).isNotEmpty();
-        assertThat(result.getContent()).hasSize(3);
-    }
-
-    @Test
-    @DisplayName("Should return a page with all deleted users")
-    void shouldFindAllPagedByIsDeletedTrue() {
-        setupMockUsers();
-        Pageable pageable = PageRequest.of(0, 10);
-        Page<User> result = userRepository.findAllPaged(true, pageable);
-
-        assertThat(result).isNotEmpty();
-        assertThat(result.getContent()).hasSize(1);
-        assertThat(result.getContent().get(0).getName()).isEqualTo("Lucas");
-    }
-
-    @Test
-    @DisplayName("Should return paged users excluding a specific Role")
-    void shouldFindAllPagedExcludingRole() {
-        setupMockUsers();
-
-        Pageable pageable = PageRequest.of(0, 10);
-        Page<User> result = userRepository.findAllPagedExcludingRole(UserRole.COOK ,false, pageable);
-
-        assertThat(result).isNotEmpty();
-        assertThat(result.getContent()).hasSize(2);
-    }
-
-
-    private void setupMockUsers(){
-        User user1 = new User(new UserRegisterDTO(
-                "Thiago",
-                "thiago@gmail.com",
-                "12345678910",
-                UserRole.ADMIN
-        ), "12345678910");
-
-        User user2 = new User(new UserRegisterDTO(
-                "Arthur",
-                "arthur@gmail.com",
-                "12345678910",
-                UserRole.CASHIER
-        ), "12345678910");
-
-        User user3 = new User(new UserRegisterDTO(
-                "Lucas",
-                "lucas@gmail.com",
-                "12345678910",
-                UserRole.WAITER
-        ), "12345678910");
-        user3.delete();
-
-        User user4 = new User(new UserRegisterDTO(
-                "Guilherme",
-                "guilherme@gmail.com",
-                "12345678910",
-                UserRole.COOK
-        ), "12345678910");
-
-        entityManager.persist(user1);
-        entityManager.persist(user2);
-        entityManager.persist(user3);
-        entityManager.persist(user4);
+    private User persist(String name, String email, UserRole role) {
+        User user = new User(new UserRegisterDTO(name, email, "secret1", role), "secret1");
+        entityManager.persist(user);
+        return user;
     }
 }
