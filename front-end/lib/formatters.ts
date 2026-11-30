@@ -110,3 +110,44 @@ export function formatDateBR(isoDate?: string | null): string {
   if (parts.length !== 3) return isoDate;
   return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
+
+/**
+ * Formats an ISO datetime string (or UTC timestamp / legacy formatted string)
+ * into the local browser timezone in the standard Brazilian format:
+ * "DD/MM/YYYY às HH:mm"
+ */
+export function formatDateTime(dateTimeStr?: string | null): string {
+  if (!dateTimeStr) return '';
+  const trimmed = dateTimeStr.trim();
+  if (!trimmed) return '';
+
+  let date: Date | null = null;
+
+  // Case 1: ISO format (e.g. 2026-11-30T19:14:00 or 2026-11-30T19:14:00Z)
+  if (trimmed.includes('T')) {
+    const hasZone = trimmed.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(trimmed);
+    date = new Date(hasZone ? trimmed : `${trimmed}Z`);
+  } else {
+    // Case 2: Legacy format "DD/MM/YYYY às HH:mm" or "DD/MM/YYYY HH:mm"
+    // Since backend previously generated these in UTC, interpret them as UTC
+    const ptMatch = trimmed.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:(?:\s+às\s+|\s+)(\d{2}):(\d{2}))?/);
+    if (ptMatch) {
+      const [, day, month, year, hours = '00', minutes = '00'] = ptMatch;
+      date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hours), Number(minutes)));
+    } else {
+      date = new Date(trimmed);
+    }
+  }
+
+  if (!date || Number.isNaN(date.getTime())) {
+    return trimmed;
+  }
+
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const year = date.getFullYear();
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+
+  return `${day}/${month}/${year} às ${hours}:${minutes}`;
+}

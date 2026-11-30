@@ -44,7 +44,7 @@ const ORDER_STATUS_LABEL: Record<string, string> = {
   CANCELLED: 'Cancelado',
 };
 
-import { getErrorMessage, formatDateBR, getTodayIso } from '@/lib/formatters';
+import { getErrorMessage, formatDateBR, getTodayIso, formatDateTime } from '@/lib/formatters';
 import { ErrorMessage } from '@/components/ErrorMessage';
 
 // ─── Modal Nova Comanda ───────────────────────────────────────────────────────
@@ -207,7 +207,7 @@ function BillDetailsModal({ billId, onClose }: BillDetailsModalProps) {
                         <p className="text-xs text-[#6b7280]">
                           {ORDER_STATUS_LABEL[order.status] ?? order.status} · {order.employee}
                         </p>
-                        <p className="text-[11px] text-[#9ca3af]">{order.createdAt}</p>
+                        <p className="text-[11px] text-[#9ca3af]">{formatDateTime(order.createdAt)}</p>
                       </div>
                       <p className="text-sm font-semibold text-[#1a1a1a] shrink-0">{order.totalPrice}</p>
                     </div>
@@ -672,14 +672,17 @@ export default function ComandasPage() {
                       </span>
                     </td>
                     <td className="px-6 py-5 text-[#374151] text-sm text-center">
-                      {bill.createdAt.includes(' às ') ? (
-                        <>
-                          <span className="block">{bill.createdAt.split(' às ')[0]} às</span>
-                          <span className="block">{bill.createdAt.split(' às ')[1]}</span>
-                        </>
-                      ) : (
-                        bill.createdAt
-                      )}
+                      {(() => {
+                        const formatted = formatDateTime(bill.createdAt);
+                        return formatted.includes(' às ') ? (
+                          <>
+                            <span className="block">{formatted.split(' às ')[0]} às</span>
+                            <span className="block">{formatted.split(' às ')[1]}</span>
+                          </>
+                        ) : (
+                          formatted
+                        );
+                      })()}
                     </td>
                     <td className="px-6 py-5 font-medium text-[#1a1a1a] text-center">{bill.totalPrice}</td>
                     <td className="px-6 py-5 text-center">
@@ -759,7 +762,7 @@ export default function ComandasPage() {
                       #{String(bill.id).padStart(3, '0')} · {bill.customer}
                     </h3>
                     <p className="text-xs text-[#6b7280] mt-0.5">
-                      {bill.restaurantTable ? `Mesa ${bill.restaurantTable}` : 'Sem mesa'} · {bill.createdAt}
+                      {bill.restaurantTable ? `Mesa ${bill.restaurantTable}` : 'Sem mesa'} · {formatDateTime(bill.createdAt)}
                     </p>
                   </div>
                   <span className={`shrink-0 text-xs px-2.5 py-1 rounded font-medium ${STATUS_COLOR[bill.status]}`}>

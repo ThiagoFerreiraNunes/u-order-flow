@@ -73,7 +73,7 @@ function isOrderCancellable(status: string): boolean {
   return isOrderWaiting(status) || status === 'Preparing' || status === 'PREPARING';
 }
 
-import { getErrorMessage, USER_ROLE_LABELS } from '@/lib/formatters';
+import { getErrorMessage, USER_ROLE_LABELS, formatDateTime } from '@/lib/formatters';
 
 // ─── Modal Editar Comanda ──────────────────────────────────────────────────────
 interface EditBillModalProps {
@@ -617,7 +617,7 @@ export default function ComandaDetailPage() {
               </div>
               <div>
                 <p className="text-xs text-[#9ca3af] mb-0.5">Abertura</p>
-                <p className="text-sm font-semibold text-[#1a1a1a]">{bill.createdAt}</p>
+                <p className="text-sm font-semibold text-[#1a1a1a]">{formatDateTime(bill.createdAt)}</p>
               </div>
               <div>
                 <p className="text-xs text-[#9ca3af] mb-0.5">Total</p>
@@ -864,7 +864,7 @@ export default function ComandaDetailPage() {
                         <p className="text-xs text-[#9ca3af]">Sem itens</p>
                       )}
 
-                      <p className="text-xs text-[#9ca3af]">{order.createdAt}</p>
+                      <p className="text-xs text-[#9ca3af]">{formatDateTime(order.createdAt)}</p>
                     </div>
                   ))
               )}

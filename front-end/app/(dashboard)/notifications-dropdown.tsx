@@ -6,14 +6,18 @@ import { useNotifications } from '@/lib/notifications';
 
 function formatRelativeTime(isoString: string): string {
   try {
-    const diffMs = Date.now() - new Date(isoString).getTime();
+    if (!isoString) return '';
+    const trimmed = isoString.trim();
+    const hasZone = trimmed.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(trimmed);
+    const date = new Date(trimmed.includes('T') && !hasZone ? `${trimmed}Z` : trimmed);
+    if (Number.isNaN(date.getTime())) return '';
+    const diffMs = Date.now() - date.getTime();
     const diffSec = Math.floor(diffMs / 1000);
     if (diffSec < 45) return 'Agora';
     const diffMin = Math.floor(diffSec / 60);
     if (diffMin < 60) return `Há ${diffMin}m`;
     const diffHours = Math.floor(diffMin / 60);
     if (diffHours < 24) return `Há ${diffHours}h`;
-    const date = new Date(isoString);
     return date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
   } catch {
     return '';

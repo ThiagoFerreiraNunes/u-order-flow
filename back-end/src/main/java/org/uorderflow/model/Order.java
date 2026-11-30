@@ -5,6 +5,7 @@ import lombok.*;
 import org.uorderflow.enums.order.OrderStatus;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,7 +46,7 @@ public class Order {
     public Order(User employee){
         this.employee = employee;
         this.status = OrderStatus.WAITING;
-        this.createdAt = LocalDateTime.now();
+        this.createdAt = LocalDateTime.now(ZoneOffset.UTC);
         this.deliveredAt = null;
     }
 
@@ -72,6 +73,6 @@ public class Order {
 
     public void deliverOrder(){
         this.status = OrderStatus.DELIVERED;
-        this.deliveredAt = LocalDateTime.now();
+        this.deliveredAt = LocalDateTime.now(ZoneOffset.UTC);
     }
 }

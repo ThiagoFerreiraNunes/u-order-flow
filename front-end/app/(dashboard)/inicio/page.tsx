@@ -63,7 +63,10 @@ function formatDayLabel(dayOfWeek: string): string {
 }
 
 function formatRelativeTime(isoDateTime: string): string {
-  const date = new Date(isoDateTime);
+  if (!isoDateTime) return '';
+  const trimmed = isoDateTime.trim();
+  const hasZone = trimmed.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(trimmed);
+  const date = new Date(trimmed.includes('T') && !hasZone ? `${trimmed}Z` : trimmed);
   if (Number.isNaN(date.getTime())) return '';
   const diffMs = Date.now() - date.getTime();
   if (diffMs < 0) return 'Agora';

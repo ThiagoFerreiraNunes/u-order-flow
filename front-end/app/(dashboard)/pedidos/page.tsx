@@ -73,7 +73,7 @@ const STATUS_DETAILS: Record<
   },
 };
 
-import { getErrorMessage, USER_ROLE_LABELS, formatDateBR, getTodayIso } from '@/lib/formatters';
+import { getErrorMessage, USER_ROLE_LABELS, formatDateBR, getTodayIso, formatDateTime } from '@/lib/formatters';
 import { useNotifications } from '@/lib/notifications';
 import { ErrorMessage } from '@/components/ErrorMessage';
 
@@ -1260,7 +1260,7 @@ export default function PedidosPage() {
 
                       {/* Abertura */}
                       <td className="px-6 py-5 text-center text-xs text-[#6b7280]">
-                        {order.createdAt}
+                        {formatDateTime(order.createdAt)}
                       </td>
 
                       {/* Total */}
@@ -1373,7 +1373,7 @@ export default function PedidosPage() {
                   </div>
 
                   <div className="flex items-center justify-between pt-2 border-t border-[#f9fafb] text-xs text-[#6b7280]">
-                    <span>{order.createdAt}</span>
+                    <span>{formatDateTime(order.createdAt)}</span>
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => setSelectedOrderId(order.id)}

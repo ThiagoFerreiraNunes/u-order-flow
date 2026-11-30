@@ -10,6 +10,7 @@ import org.uorderflow.dto.bill.BillUpdateDTO;
 import org.uorderflow.enums.bill.BillStatus;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -48,7 +49,7 @@ public class Bill {
     public Bill(BillCreateDTO data, RestaurantTable restaurantTable){
         this.customer = data.customer();
         this.status = BillStatus.OPEN;
-        this.createdAt = LocalDateTime.now();
+        this.createdAt = LocalDateTime.now(ZoneOffset.UTC);
         this.restaurantTable = restaurantTable;
     }
 
@@ -68,7 +69,7 @@ public class Bill {
 
     public void payBill(){
         this.status = BillStatus.PAID;
-        this.paidAt = LocalDateTime.now();
+        this.paidAt = LocalDateTime.now(ZoneOffset.UTC);
     }
 
     public void cancelBill() {
