@@ -178,34 +178,34 @@ function clampNotifications(list: AppNotification[]): AppNotification[] {
 
 export function NotificationsProvider({ children }: { children: React.ReactNode }) {
   const { role } = useSession();
-  const [notifications, setNotifications] = useState<AppNotification[]>(() => {
-    if (typeof window === 'undefined') return [];
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [soundEnabled, setSoundEnabledState] = useState<boolean>(true);
+
+  // Hydrate notifications and settings from localStorage after mount
+  useEffect(() => {
     try {
       const storedNotifs = localStorage.getItem(STORAGE_KEY);
       if (storedNotifs) {
         const parsed = JSON.parse(storedNotifs) as AppNotification[];
         if (Array.isArray(parsed)) {
-          return clampNotifications(parsed);
+          // eslint-disable-next-line react-hooks/set-state-in-effect
+          setNotifications(clampNotifications(parsed));
         }
       }
     } catch {
       // Local storage disabled or corrupted
     }
-    return [];
-  });
 
-  const [soundEnabled, setSoundEnabledState] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
     try {
       const storedSound = localStorage.getItem(SOUND_KEY);
       if (storedSound !== null) {
-        return storedSound === 'true';
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setSoundEnabledState(storedSound === 'true');
       }
     } catch {
       // Local storage disabled
     }
-    return true;
-  });
+  }, []);
 
   const [toasts, setToasts] = useState<AppNotification[]>([]);
   const knownOrdersRef = useRef<Map<number, string>>(new Map());

@@ -42,7 +42,13 @@ export function NotificationsDropdown({ light = false }: { light?: boolean }) {
 
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'ALL' | 'ORDER_CREATED' | 'ORDER_READY'>('ALL');
+  const [mounted, setMounted] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMounted(true);
+  }, []);
 
   // Close on outside click
   useEffect(() => {
@@ -96,7 +102,7 @@ export function NotificationsDropdown({ light = false }: { light?: boolean }) {
         </svg>
 
         {/* Unread Badge Counter */}
-        {unreadCount > 0 && (
+        {mounted && unreadCount > 0 && (
           <span
             id="notifications-badge"
             className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#f97316] text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-sm animate-pulse"
