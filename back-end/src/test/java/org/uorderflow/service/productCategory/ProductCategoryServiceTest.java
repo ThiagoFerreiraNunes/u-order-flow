@@ -1,165 +1,58 @@
 package org.uorderflow.service.productCategory;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.security.access.AccessDeniedException;
 import org.uorderflow.dto.productCategory.ProductCategoryCreateDTO;
-import org.uorderflow.dto.productCategory.ProductCategoryResponseDTO;
 import org.uorderflow.dto.productCategory.ProductCategoryUpdateDTO;
-import org.uorderflow.enums.generic.ValidateAction;
-import org.uorderflow.model.ProductCategory;
-import org.uorderflow.repository.ProductCategoryRepository;
-
-import java.util.List;
-
+import org.uorderflow.infra.exception.BusinessRuleException;
+import org.uorderflow.model.*;
+import org.uorderflow.repository.*;
 import static org.assertj.core.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ProductCategoryServiceTest {
+    @Mock ProductCategoryRepository categoryRepository;
+    @Mock ProductCategoryValidation categoryValidation;
 
-    @InjectMocks
-    private ProductCategoryService productCategoryService;
+    @Test void productCategoryDeletionIsBlockedWhenProductsExistAndDeletesWhenClear() {
+        ProductCategory category = new ProductCategory(new ProductCategoryCreateDTO("Drinks"));
+        when(categoryValidation.validateProductCategory(4L)).thenReturn(category);
+        doThrow(new BusinessRuleException("Cannot delete a category while there are products linked to it."))
+                .doNothing()
+                .when(categoryValidation).validateCategoryDeletion(4L);
+        var service = new ProductCategoryService(categoryRepository, categoryValidation);
 
-    @Mock
-    private ProductCategoryRepository productCategoryRepository;
-
-    @Mock
-    private ProductCategoryValidation productCategoryValidation;
-
-    @Nested
-    @DisplayName("create")
-    class CreateTests {
-
-        @Test
-        @DisplayName("Should create category successfully when unique name validation passes")
-        void shouldCreateCategorySuccessfully() {
-            ProductCategoryCreateDTO createDTO = new ProductCategoryCreateDTO("Desserts");
-            doNothing().when(productCategoryValidation).validateUniqueFields(createDTO.name());
-
-            ProductCategoryResponseDTO response = productCategoryService.create(createDTO);
-
-            assertThat(response).isNotNull();
-            assertThat(response.name()).isEqualTo("Desserts");
-
-            verify(productCategoryValidation, times(1)).validateUniqueFields("Desserts");
-            verify(productCategoryRepository, times(1)).save(any(ProductCategory.class));
-        }
+        assertThatThrownBy(() -> service.delete(4L))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("Cannot delete a category while there are products linked to it.");
+        service.delete(4L);
+        assertThat(category.getIsDeleted()).isTrue();
+        verify(categoryValidation, times(2)).validateCategoryDeletion(4L);
     }
 
-    @Nested
-    @DisplayName("findAll")
-    class FindAllTests {
+    @Test void categoryCreateAndUpdateUseCurrentDuplicateChecks() {
+        when(categoryRepository.existsByName("Drinks")).thenReturn(false);
+        var service = new ProductCategoryService(categoryRepository, categoryValidation);
+        assertThat(service.create(new ProductCategoryCreateDTO("Drinks")).name()).isEqualTo("Drinks");
+        verify(categoryRepository).save(any(ProductCategory.class));
 
-        @Test
-        @DisplayName("Should throw AccessDeniedException when non-admin user requests deleted categories")
-        void shouldThrowAccessDeniedExceptionWhenNonAdminRequestsDeleted() {
-            assertThatThrownBy(() -> productCategoryService.findAll(true, false))
-                    .isInstanceOf(AccessDeniedException.class)
-                    .hasMessage("Only users with the ADMIN role can view deleted productCategories.");
-
-            verify(productCategoryRepository, never()).findAllSorted(anyBoolean());
-        }
-
-        @Test
-        @DisplayName("Should return deleted categories when user is admin")
-        void shouldReturnCategoriesWhenAdminRequestsDeleted() {
-            ProductCategory productCategory = new ProductCategory(1L, "Appetizers", true);
-            when(productCategoryRepository.findAllSorted(true)).thenReturn(List.of(productCategory));
-
-            List<ProductCategoryResponseDTO> response = productCategoryService.findAll(true, true);
-
-            assertThat(response).hasSize(1);
-            assertThat(response.get(0).name()).isEqualTo("Appetizers");
-            verify(productCategoryRepository, times(1)).findAllSorted(true);
-        }
-    }
-
-    @Nested
-    @DisplayName("findById")
-    class FindByIdTests {
-
-        @Test
-        @DisplayName("Should return category DTO when found by ID")
-        void shouldReturnCategoryById() {
-            ProductCategory productCategory = new ProductCategory(1L, "Beverages", false);
-            when(productCategoryValidation.validateProductCategory(productCategory.getId(), ValidateAction.ACTIVE_CHECK)).thenReturn(productCategory);
-
-            ProductCategoryResponseDTO response = productCategoryService.findById(productCategory.getId());
-
-            assertThat(response).isNotNull();
-            assertThat(response.name()).isEqualTo("Beverages");
-            verify(productCategoryValidation, times(1)).validateProductCategory(productCategory.getId(), ValidateAction.ACTIVE_CHECK);
-        }
-    }
-
-    @Nested
-    @DisplayName("update")
-    class UpdateTests {
-
-        @Test
-        @DisplayName("Should validate unique fields when updating to a new category name")
-        void shouldValidateUniqueFieldsWhenNameChanges() {
-            ProductCategory productCategory = new ProductCategory(1L, "Beverages", false);
-            ProductCategoryUpdateDTO updateDTO = new ProductCategoryUpdateDTO("Alcoholic Beverages");
-            when(productCategoryValidation.validateProductCategory(productCategory.getId(), ValidateAction.ACTIVE_CHECK)).thenReturn(productCategory);
-            doNothing().when(productCategoryValidation).validateUniqueFields("Alcoholic Beverages");
-
-            ProductCategoryResponseDTO response = productCategoryService.update(productCategory.getId(), updateDTO);
-
-            assertThat(response.name()).isEqualTo("Alcoholic Beverages");
-            verify(productCategoryValidation, times(1)).validateUniqueFields("Alcoholic Beverages");
-        }
-
-        @Test
-        @DisplayName("Should not validate unique fields when category name remains unchanged")
-        void shouldNotValidateUniqueFieldsWhenNameIsUnchanged() {
-            ProductCategory productCategory = new ProductCategory(1L, "Beverages", false);
-            ProductCategoryUpdateDTO updateDTO = new ProductCategoryUpdateDTO("Beverages");
-            when(productCategoryValidation.validateProductCategory(productCategory.getId(), ValidateAction.ACTIVE_CHECK)).thenReturn(productCategory);
-
-            ProductCategoryResponseDTO response = productCategoryService.update(productCategory.getId(), updateDTO);
-
-            assertThat(response.name()).isEqualTo("Beverages");
-            verify(productCategoryValidation, never()).validateUniqueFields(anyString());
-        }
-    }
-
-    @Nested
-    @DisplayName("delete & reactivate")
-    class LifecycleTests {
-
-        @Test
-        @DisplayName("Should call delete method on entity when deleting")
-        void shouldDeleteCategory() {
-            ProductCategory productCategory = mock(ProductCategory.class);
-            when(productCategory.getId()).thenReturn(1L);
-            when(productCategoryValidation.validateProductCategory(productCategory.getId(), ValidateAction.DELETE)).thenReturn(productCategory);
-
-            productCategoryService.delete(productCategory.getId());
-
-            verify(productCategory, times(1)).delete();
-            verify(productCategoryValidation, times(1)).validateProductCategory(productCategory.getId(), ValidateAction.DELETE);
-        }
-
-        @Test
-        @DisplayName("Should call reactivate method on entity and return response DTO when reactivating")
-        void shouldReactivateCategory() {
-            ProductCategory productCategory = mock(ProductCategory.class);
-            when(productCategory.getId()).thenReturn(1L);
-            when(productCategoryValidation.validateProductCategory(productCategory.getId(), ValidateAction.REACTIVATE)).thenReturn(productCategory);
-
-            ProductCategoryResponseDTO response = productCategoryService.reactivate(productCategory.getId());
-
-            assertThat(response).isNotNull();
-            verify(productCategory, times(1)).reactivate();
-            verify(productCategoryValidation, times(1)).validateProductCategory(productCategory.getId(), ValidateAction.REACTIVATE);
-        }
+        ProductCategory category = new ProductCategory(4L, "Drinks", false);
+        when(categoryValidation.validateProductCategory(4L)).thenReturn(category);
+        when(categoryRepository.existsByNameAndIdNot("Food", 4L)).thenReturn(true);
+        assertThatThrownBy(() -> service.update(4L, new ProductCategoryUpdateDTO("Food")))
+                .isInstanceOf(BusinessRuleException.class);
+        when(categoryRepository.existsByNameAndIdNot("Tea", 4L)).thenReturn(false);
+        assertThat(service.update(4L, new ProductCategoryUpdateDTO("Tea")).name()).isEqualTo("Tea");
+        when(categoryRepository.findAllSorted()).thenReturn(java.util.List.of(category));
+        assertThat(service.findAll()).hasSize(1);
+        when(categoryValidation.validateProductCategory(4L)).thenReturn(category);
+        assertThat(service.findById(4L).name()).isEqualTo("Tea");
+        when(categoryRepository.existsByName("Existing")).thenReturn(true);
+        assertThatThrownBy(() -> service.create(new ProductCategoryCreateDTO("Existing")))
+                .isInstanceOf(BusinessRuleException.class);
     }
 }

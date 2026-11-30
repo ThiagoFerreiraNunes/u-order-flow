@@ -101,26 +101,48 @@ class OrderValidationTest {
         }
 
         @Test
-        @DisplayName("Should pass DELIVER action validation when status is PREPARING")
-        void shouldPassDeliverValidationWhenStatusIsPreparing() {
+        @DisplayName("Should pass READY action validation when status is PREPARING")
+        void shouldPassReadyValidationWhenStatusIsPreparing() {
             Order order = mock(Order.class);
             when(order.getStatus()).thenReturn(OrderStatus.PREPARING);
             when(orderRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(order));
 
-            assertThatCode(() -> orderValidation.validateOrder(1L, OrderAction.DELIVER))
+            assertThatCode(() -> orderValidation.validateOrder(1L, OrderAction.READY))
                     .doesNotThrowAnyException();
         }
 
         @Test
-        @DisplayName("Should throw BusinessRuleException on DELIVER action when status is not PREPARING")
-        void shouldThrowExceptionOnDeliverWhenStatusIsNotPreparing() {
+        @DisplayName("Should reject READY action when status is not PREPARING")
+        void shouldThrowExceptionOnReadyWhenStatusIsNotPreparing() {
             Order order = mock(Order.class);
             when(order.getStatus()).thenReturn(OrderStatus.WAITING);
             when(orderRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(order));
 
+            assertThatThrownBy(() -> orderValidation.validateOrder(1L, OrderAction.READY))
+                    .isInstanceOf(BusinessRuleException.class)
+                    .hasMessage("An order can only be marked as ready if its status is PREPARING.");
+        }
+
+        @Test
+        @DisplayName("Should allow delivery only when status is READY")
+        void shouldValidateDeliveryFromReadyStatus() {
+            Order order = mock(Order.class);
+            when(order.getStatus()).thenReturn(OrderStatus.READY);
+            when(orderRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(order));
+
+            assertThatCode(() -> orderValidation.validateOrder(1L, OrderAction.DELIVER)).doesNotThrowAnyException();
+        }
+
+        @Test
+        @DisplayName("Should reject delivery when status is not READY")
+        void shouldRejectDeliveryFromPreparingStatus() {
+            Order order = mock(Order.class);
+            when(order.getStatus()).thenReturn(OrderStatus.PREPARING);
+            when(orderRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(order));
+
             assertThatThrownBy(() -> orderValidation.validateOrder(1L, OrderAction.DELIVER))
                     .isInstanceOf(BusinessRuleException.class)
-                    .hasMessage("An order can only be delivered if its status is PREPARING.");
+                    .hasMessage("An order can only be delivered if its status is READY.");
         }
 
         @Test
@@ -135,7 +157,7 @@ class OrderValidationTest {
         }
 
         @Test
-        @DisplayName("Should throw BusinessRuleException on CANCEL action when status is DELIVERED")
+        @DisplayName("Should reject cancellation when status is DELIVERED or READY")
         void shouldThrowExceptionOnCancelWhenStatusIsDelivered() {
             Order order = mock(Order.class);
             when(order.getStatus()).thenReturn(OrderStatus.DELIVERED);
@@ -143,7 +165,19 @@ class OrderValidationTest {
 
             assertThatThrownBy(() -> orderValidation.validateOrder(1L, OrderAction.CANCEL))
                     .isInstanceOf(BusinessRuleException.class)
-                    .hasMessage("An order cannot be cancelled if its status is DELIVERED.");
+                    .hasMessage("An order cannot be cancelled if its status is DELIVERED or READY.");
+        }
+
+        @Test
+        @DisplayName("Should reject cancellation when status is READY")
+        void shouldRejectCancelWhenStatusIsReady() {
+            Order order = mock(Order.class);
+            when(order.getStatus()).thenReturn(OrderStatus.READY);
+            when(orderRepository.findByIdWithDetails(1L)).thenReturn(Optional.of(order));
+
+            assertThatThrownBy(() -> orderValidation.validateOrder(1L, OrderAction.CANCEL))
+                    .isInstanceOf(BusinessRuleException.class)
+                    .hasMessage("An order cannot be cancelled if its status is DELIVERED or READY.");
         }
     }
 

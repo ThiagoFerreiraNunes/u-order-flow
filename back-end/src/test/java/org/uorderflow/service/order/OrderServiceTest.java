@@ -1,270 +1,121 @@
 package org.uorderflow.service.order;
 
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.uorderflow.dto.order.OrderCreateDTO;
-import org.uorderflow.dto.order.OrderDetailsResponseDTO;
-import org.uorderflow.dto.order.OrderSummaryResponseDTO;
 import org.uorderflow.dto.order.OrderUpdateDTO;
 import org.uorderflow.dto.orderProduct.OrderProductCreateDTO;
+import org.uorderflow.enums.bill.BillAction;
 import org.uorderflow.enums.bill.BillStatus;
 import org.uorderflow.enums.order.OrderAction;
 import org.uorderflow.enums.order.OrderStatus;
-import org.uorderflow.enums.product.ProductAction;
-import org.uorderflow.enums.user.UserAction;
 import org.uorderflow.enums.user.UserRole;
+import org.uorderflow.infra.exception.BusinessRuleException;
 import org.uorderflow.model.*;
-import org.uorderflow.repository.OrderRepository;
+import org.uorderflow.repository.*;
 import org.uorderflow.service.bill.BillValidation;
 import org.uorderflow.service.product.ProductValidation;
 import org.uorderflow.service.user.UserValidation;
-
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class OrderServiceTest {
+    @Mock OrderRepository orderRepository;
+    @Mock OrderValidation orderValidation;
+    @Mock BillValidation billValidation;
+    @Mock ProductValidation orderProductValidation;
+    @Mock UserValidation orderUserValidation;
 
-    @InjectMocks
-    private OrderService orderService;
+    @Test void orderServiceAppliesStateTransitionsAndValidation() {
+        User employee = new User(8L, "Cook", "cook@test.com", "secret", UserRole.COOK, false);
+        Bill bill = new Bill(9L, "Guest", BillStatus.OPEN, LocalDateTime.now(), null, null, new ArrayList<>());
+        Order order = new Order(10L, OrderStatus.WAITING, LocalDateTime.now(), null, new ArrayList<>(), employee, bill);
+        bill.addOrder(order);
+        when(orderValidation.validateOrder(10L, OrderAction.PREPARE)).thenReturn(order);
+        when(orderValidation.validateOrder(10L, OrderAction.READY)).thenReturn(order);
+        when(orderValidation.validateOrder(10L, OrderAction.DELIVER)).thenReturn(order);
+        var service = new OrderService(orderRepository, orderValidation, billValidation, orderProductValidation, orderUserValidation);
 
-    @Mock
-    private OrderRepository orderRepository;
-
-    @Mock
-    private OrderValidation orderValidation;
-
-    @Mock
-    private BillValidation billValidation;
-
-    @Mock
-    private ProductValidation productValidation;
-
-    @Mock
-    private UserValidation userValidation;
-
-    private RestaurantTable createMockRestaurantTable(Long id) {
-        return new RestaurantTable(id, 1, false);
+        service.prepareOrder(10L);
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PREPARING);
+        service.markAsReady(10L);
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.READY);
+        service.deliverOrder(10L);
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.DELIVERED);
+        assertThat(order.getDeliveredAt()).isNotNull();
     }
 
-    private ProductCategory createMockProductCategory(Long id, String name){
-        return new ProductCategory(id, name, false);
+    @Test void orderServiceCancelsWaitingOrder() {
+        User employee = new User(8L, "Cook", "cook@test.com", "secret", UserRole.COOK, false);
+        Bill bill = new Bill(9L, "Guest", BillStatus.OPEN, LocalDateTime.now(), null, null, new ArrayList<>());
+        Order order = new Order(10L, OrderStatus.WAITING, LocalDateTime.now(), null, new ArrayList<>(), employee, bill);
+        bill.addOrder(order);
+        when(orderValidation.validateOrder(10L, OrderAction.CANCEL)).thenReturn(order);
+        var service = new OrderService(orderRepository, orderValidation, billValidation, orderProductValidation, orderUserValidation);
+
+        var result = service.cancelOrder(10L);
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(result.deliveredAt()).isEqualTo("Order cancelled.");
     }
 
-    private User createMockUser(Long id) {
-        return new User(
-                id,
-                "Fernando",
-                "fernando@restaurant.com",
-                "secret",
-                UserRole.WAITER,
-                false
-        );
+    @Test void orderServiceCreatesOrderWithItemsAndRejectsUnavailableProducts() {
+        User employee = new User(8L, "Waiter", "waiter@test.com", "secret", UserRole.WAITER, false);
+        Bill bill = new Bill(9L, "Guest", BillStatus.OPEN, LocalDateTime.now(), null, null, new ArrayList<>());
+        ProductCategory category = new ProductCategory(1L, "Food", false);
+        Product product = new Product(3L, "Soup", "Hot", "soup.png", new BigDecimal("12.00"), true, false, category);
+        var item = new OrderProductCreateDTO(3L, "No salt", 2);
+        var request = new OrderCreateDTO(8L, java.util.List.of(item));
+        when(billValidation.validateBill(9L, BillAction.ADD_ORDER)).thenReturn(bill);
+        when(orderUserValidation.validateUser(8L)).thenReturn(employee);
+        when(orderProductValidation.validateProduct(3L)).thenReturn(product);
+        var service = new OrderService(orderRepository, orderValidation, billValidation, orderProductValidation, orderUserValidation);
+
+        var created = service.createOrder(9L, request);
+        assertThat(created.customer()).isEqualTo("Guest");
+        assertThat(created.employee().name()).isEqualTo("Waiter");
+        assertThat(created.items()).hasSize(1);
+        verify(orderRepository).save(any(Order.class));
+
+        Product unavailable = new Product(4L, "Unavailable", "No", "no.png", BigDecimal.ONE, false, false, category);
+        when(orderProductValidation.validateProduct(4L)).thenReturn(unavailable);
+        var unavailableRequest = new OrderCreateDTO(8L,
+                java.util.List.of(new OrderProductCreateDTO(4L, null, 1)));
+        assertThatThrownBy(() -> service.createOrder(9L, unavailableRequest)).isInstanceOf(BusinessRuleException.class);
+        verify(orderRepository, times(1)).save(any(Order.class));
     }
 
-    private Bill createMockBill(Long id) {
-        RestaurantTable restaurantTable = createMockRestaurantTable(1L);
-        return new Bill(
-                id,
-                "Emerson",
-                BillStatus.OPEN,
-                LocalDateTime.now(),
-                null,
-                restaurantTable,
-                new ArrayList<>()
-        );
-    }
+    @Test void orderSearchUsesInclusiveStartExclusiveNextDayAndLookupAllowsUpdateWithoutItems() {
+        User employee = new User(8L, "Waiter", "waiter@test.com", "secret", UserRole.WAITER, false);
+        Bill bill = new Bill(9L, "Guest", BillStatus.OPEN, LocalDateTime.now(), null, null, new ArrayList<>());
+        Order order = new Order(10L, OrderStatus.WAITING, LocalDateTime.now(), null, new ArrayList<>(), employee, bill);
+        bill.addOrder(order);
+        when(orderRepository.findAllPaged(any())).thenReturn(Page.empty());
+        var pageable = PageRequest.of(0, 10);
+        var date = LocalDate.of(2026, 11, 29);
+        when(orderRepository.findAllPagedByDate(eq(date.atStartOfDay()), eq(date.plusDays(1).atStartOfDay()), eq(pageable)))
+                .thenReturn(Page.empty());
+        when(orderValidation.validateOrder(10L, null)).thenReturn(order);
+        when(orderValidation.validateOrder(10L, OrderAction.UPDATE)).thenReturn(order);
+        when(orderUserValidation.validateUser(8L)).thenReturn(employee);
+        var service = new OrderService(orderRepository, orderValidation, billValidation, orderProductValidation, orderUserValidation);
 
-    private Order createMockOrder(Long id, User employee, Bill bill) {
-        return new Order(
-                id,
-                OrderStatus.WAITING,
-                LocalDateTime.now(),
-                null,
-                new ArrayList<>(),
-                employee,
-                bill
-        );
-    }
-
-    private Product createMockProduct(Long id ,BigDecimal price, String productCategoryName) {
-        ProductCategory productCategory = createMockProductCategory(1L, productCategoryName);
-        Product product = mock(Product.class);
-        when(product.getId()).thenReturn(id);
-        when(product.getPrice()).thenReturn(price);
-        when(product.getProductCategory()).thenReturn(productCategory);
-
-        return product;
-    }
-
-    @Nested
-    @DisplayName("createOrder")
-    class CreateOrderTests {
-
-        @Test
-        @DisplayName("Should create order and add items successfully")
-        void shouldCreateOrderSuccessfully() {
-            User employee = createMockUser(2L);
-            Bill bill = createMockBill(1L);
-            Product product = createMockProduct(20L, new BigDecimal("15.50"), "Desserts");
-            OrderProductCreateDTO itemCreateDTO = new OrderProductCreateDTO(product.getId(), "No onions", 2);
-            OrderCreateDTO orderCreateDTO = new OrderCreateDTO(employee.getId(), List.of(itemCreateDTO));
-            when(billValidation.validateBill(bill.getId(), null)).thenReturn(bill);
-            when(userValidation.validateUser(employee.getId(), UserAction.CREATE_ORDER)).thenReturn(employee);
-            when(productValidation.validateProduct(product.getId(), ProductAction.CREATE_ORDER_PRODUCT)).thenReturn(product);
-
-            OrderDetailsResponseDTO response = orderService.createOrder(bill.getId(), orderCreateDTO);
-
-            assertThat(response).isNotNull();
-            assertThat(bill.getOrders()).hasSize(1);
-            verify(billValidation, times(1)).validateBill(bill.getId(), null);
-            verify(userValidation, times(1)).validateUser(employee.getId(), UserAction.CREATE_ORDER);
-            verify(productValidation, times(1)).validateProduct(product.getId(), ProductAction.CREATE_ORDER_PRODUCT);
-            verify(orderRepository, times(1)).save(any(Order.class));
-        }
-    }
-
-    @Nested
-    @DisplayName("findAll")
-    class FindAllTests {
-
-        @Test
-        @DisplayName("Should return paged list of order summaries")
-        void shouldReturnPagedOrderSummaries() {
-            Pageable pageable = PageRequest.of(0, 10);
-            Order order = createMockOrder(1L, createMockUser(2L), createMockBill(1L));
-            Page<Order> orderPage = new PageImpl<>(List.of(order));
-            when(orderRepository.findAllPaged(pageable)).thenReturn(orderPage);
-
-            Page<OrderSummaryResponseDTO> response = orderService.findAll(pageable);
-
-            assertThat(response).hasSize(1);
-            verify(orderRepository, times(1)).findAllPaged(pageable);
-        }
-    }
-
-    @Nested
-    @DisplayName("findById")
-    class FindByIdTests {
-
-        @Test
-        @DisplayName("Should return order details DTO when ID is found")
-        void shouldReturnOrderById() {
-            Order order = createMockOrder(1L, createMockUser(2L), createMockBill(1L));
-            when(orderValidation.validateOrder(order.getId(), null)).thenReturn(order);
-
-            OrderDetailsResponseDTO response = orderService.findById(order.getId());
-
-            assertThat(response).isNotNull();
-            verify(orderValidation, times(1)).validateOrder(order.getId(), null);
-        }
-    }
-
-    @Nested
-    @DisplayName("update")
-    class UpdateTests {
-
-        @Test
-        @DisplayName("Should update employee and replace items when new items are provided")
-        void shouldUpdateEmployeeAndItems() {
-            User oldEmployee = createMockUser(2L);
-            User newEmployee = createMockUser(3L);
-            Product newProduct = createMockProduct(20L, new BigDecimal("12.00"), "Beverages");
-            OrderProductCreateDTO newItemDTO = new OrderProductCreateDTO(20L, "Extra cheese", 1);
-            OrderUpdateDTO updateDTO = new OrderUpdateDTO(3L, List.of(newItemDTO));
-            Order order = createMockOrder(1L, oldEmployee, createMockBill(1L));
-            when(orderValidation.validateOrder(order.getId(), OrderAction.UPDATE)).thenReturn(order);
-            when(userValidation.validateUser(newEmployee.getId(), UserAction.CREATE_ORDER)).thenReturn(newEmployee);
-            when(productValidation.validateProduct(20L, ProductAction.CREATE_ORDER_PRODUCT)).thenReturn(newProduct);
-
-            OrderDetailsResponseDTO response = orderService.update(order.getId(), updateDTO);
-
-            assertThat(response).isNotNull();
-            assertThat(order.getEmployee()).isEqualTo(newEmployee);
-            assertThat(order.getItems()).hasSize(1);
-
-            verify(productValidation, times(1)).validateProduct(20L, ProductAction.CREATE_ORDER_PRODUCT);
-        }
-
-        @Test
-        @DisplayName("Should update employee but leave items unchanged when items list is null")
-        void shouldUpdateEmployeeOnlyWhenItemsIsNull() {
-            OrderUpdateDTO updateDTO = new OrderUpdateDTO(3L, null);
-            User oldEmployee = createMockUser(2L);
-            User newEmployee = createMockUser(3L);
-            Order order = createMockOrder(1L, oldEmployee, createMockBill(1L));
-            when(orderValidation.validateOrder(order.getId(), OrderAction.UPDATE)).thenReturn(order);
-            when(userValidation.validateUser(newEmployee.getId(), UserAction.CREATE_ORDER)).thenReturn(newEmployee);
-
-            OrderDetailsResponseDTO response = orderService.update(order.getId(), updateDTO);
-
-            assertThat(response).isNotNull();
-            assertThat(order.getEmployee()).isEqualTo(newEmployee);
-            verify(productValidation, never()).validateProduct(anyLong(), any());
-        }
-    }
-
-    @Nested
-    @DisplayName("State Transitions (prepare, deliver, cancel)")
-    class StateTransitionTests {
-
-        @Test
-        @DisplayName("Should change order status to PREPARING when prepareOrder is called")
-        void shouldPrepareOrder() {
-            Order order = createMockOrder(1L, createMockUser(2L), createMockBill(1L));
-
-            when(orderValidation.validateOrder(order.getId(), OrderAction.PREPARE)).thenReturn(order);
-
-            OrderDetailsResponseDTO response = orderService.prepareOrder(order.getId());
-
-            assertThat(response).isNotNull();
-            assertThat(order.getStatus()).isEqualTo(OrderStatus.PREPARING);
-            verify(orderValidation, times(1)).validateOrder(order.getId(), OrderAction.PREPARE);
-        }
-
-        @Test
-        @DisplayName("Should change order status to DELIVERED and set deliveredAt when deliverOrder is called")
-        void shouldDeliverOrder() {
-            Order order = createMockOrder(1L, createMockUser(2L), createMockBill(1L));
-            order.setStatus(OrderStatus.PREPARING);
-
-            when(orderValidation.validateOrder(order.getId(), OrderAction.DELIVER)).thenReturn(order);
-
-            OrderDetailsResponseDTO response = orderService.deliverOrder(order.getId());
-
-            assertThat(response).isNotNull();
-            assertThat(order.getStatus()).isEqualTo(OrderStatus.DELIVERED);
-            assertThat(order.getDeliveredAt()).isNotNull();
-            verify(orderValidation, times(1)).validateOrder(order.getId(), OrderAction.DELIVER);
-        }
-
-        @Test
-        @DisplayName("Should change order status to CANCELLED when cancelOrder is called")
-        void shouldCancelOrder() {
-            Order order = createMockOrder(1L, createMockUser(2L), createMockBill(1L));
-
-            when(orderValidation.validateOrder(order.getId(), OrderAction.CANCEL)).thenReturn(order);
-
-            OrderDetailsResponseDTO response = orderService.cancelOrder(order.getId());
-
-            assertThat(response).isNotNull();
-            assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
-            verify(orderValidation, times(1)).validateOrder(order.getId(), OrderAction.CANCEL);
-        }
+        assertThat(service.findAll(null, pageable)).isEmpty();
+        assertThat(service.findAll(date, pageable)).isEmpty();
+        assertThat(service.findById(10L).id()).isEqualTo(10L);
+        var updated = service.update(10L, new OrderUpdateDTO(8L, null));
+        assertThat(updated.employee().name()).isEqualTo("Waiter");
+        verify(orderRepository).findAllPaged(any());
+        verify(orderRepository).findAllPagedByDate(date.atStartOfDay(), date.plusDays(1).atStartOfDay(), pageable);
     }
 }

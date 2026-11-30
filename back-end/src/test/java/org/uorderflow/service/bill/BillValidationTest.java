@@ -12,7 +12,9 @@ import org.uorderflow.enums.bill.BillAction;
 import org.uorderflow.enums.bill.BillStatus;
 import org.uorderflow.infra.exception.BusinessRuleException;
 import org.uorderflow.model.Bill;
+import org.uorderflow.model.Order;
 import org.uorderflow.model.RestaurantTable;
+import org.uorderflow.enums.order.OrderStatus;
 import org.uorderflow.repository.BillRepository;
 
 import java.time.LocalDateTime;
@@ -123,6 +125,48 @@ class BillValidationTest {
             assertThatThrownBy(() -> billValidation.validateBill(bill.getId(), BillAction.CANCEL))
                     .isInstanceOf(BusinessRuleException.class)
                     .hasMessage("A bill cannot be cancelled if its status is PAID.");
+        }
+
+        @Test
+        @DisplayName("Should reject cancellation when bill has a ready order")
+        void shouldRejectCancellationWhenBillHasReadyOrder() {
+            Bill bill = createMockBill(1L, BillStatus.OPEN);
+            Order readyOrder = new Order();
+            readyOrder.setStatus(OrderStatus.READY);
+            bill.addOrder(readyOrder);
+            when(billRepository.findByIdWithDetails(bill.getId())).thenReturn(Optional.of(bill));
+
+            assertThatThrownBy(() -> billValidation.validateBill(bill.getId(), BillAction.CANCEL))
+                    .isInstanceOf(BusinessRuleException.class)
+                    .hasMessage("Cannot cancel a bill that has ready orders. Please close and (or) pay the bill instead.");
+        }
+
+        @Test
+        @DisplayName("Should reject cancellation when bill has a delivered order")
+        void shouldRejectCancellationWhenBillHasDeliveredOrder() {
+            Bill bill = createMockBill(1L, BillStatus.OPEN);
+            Order deliveredOrder = new Order();
+            deliveredOrder.setStatus(OrderStatus.DELIVERED);
+            bill.addOrder(deliveredOrder);
+            when(billRepository.findByIdWithDetails(bill.getId())).thenReturn(Optional.of(bill));
+
+            assertThatThrownBy(() -> billValidation.validateBill(bill.getId(), BillAction.CANCEL))
+                    .isInstanceOf(BusinessRuleException.class)
+                    .hasMessage("Cannot cancel a bill that has delivered orders. Please close and (or) pay the bill instead.");
+        }
+
+        @Test
+        @DisplayName("Should reject cancellation when bill has waiting or preparing orders")
+        void shouldRejectCancellationWhenBillHasActiveOrder() {
+            Bill bill = createMockBill(1L, BillStatus.OPEN);
+            Order preparingOrder = new Order();
+            preparingOrder.setStatus(OrderStatus.PREPARING);
+            bill.addOrder(preparingOrder);
+            when(billRepository.findByIdWithDetails(bill.getId())).thenReturn(Optional.of(bill));
+
+            assertThatThrownBy(() -> billValidation.validateBill(bill.getId(), BillAction.CANCEL))
+                    .isInstanceOf(BusinessRuleException.class)
+                    .hasMessage("Cannot cancel a bill while it has pending orders (Waiting or Preparing). Please cancel the individual orders first.");
         }
     }
 
