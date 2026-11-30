@@ -53,6 +53,13 @@ public class BillValidation {
                     throw new BusinessRuleException("Cannot cancel a bill while it has pending orders (Waiting or Preparing). Please cancel the individual orders first.");
                 }
 
+                boolean hasReadyOrders = bill.getOrders().stream()
+                        .anyMatch(order -> order.getStatus() == OrderStatus.READY);
+
+                if (hasReadyOrders) {
+                    throw new BusinessRuleException("Cannot cancel a bill that has ready orders. Please close and (or) pay the bill instead.");
+                }
+
             }
             case CLOSE -> {
                 if(bill.getStatus() == BillStatus.CANCELLED){
