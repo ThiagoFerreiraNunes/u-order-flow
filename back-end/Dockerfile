@@ -12,6 +12,6 @@ RUN useradd --system --no-create-home appuser
 COPY --from=build /app/target/*.jar app.jar
 USER appuser
 
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -Dserver.port=${PORT:-8080}"
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
