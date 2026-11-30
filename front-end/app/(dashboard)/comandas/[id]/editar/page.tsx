@@ -41,6 +41,8 @@ const STATUS_COLOR: Record<string, string> = {
 const ORDER_STATUS_LABEL: Record<string, string> = {
   'Awaiting preparation': 'Aguardando preparo',
   Preparing: 'Preparando',
+  'Ready for delivery': 'Pronto',
+  READY: 'Pronto',
   Delivered: 'Entregue',
   Cancelled: 'Cancelado',
   WAITING: 'Aguardando preparo',
@@ -51,11 +53,13 @@ const ORDER_STATUS_LABEL: Record<string, string> = {
 
 const ORDER_STATUS_COLOR: Record<string, string> = {
   'Awaiting preparation': 'bg-yellow-100 text-yellow-700',
-  Preparing: 'bg-blue-100 text-blue-700',
+  Preparing: 'bg-yellow-100 text-yellow-800',
+  'Ready for delivery': 'bg-indigo-100 text-indigo-700',
+  READY: 'bg-indigo-100 text-indigo-700',
   Delivered: 'bg-green-100 text-green-700',
   Cancelled: 'bg-gray-100 text-gray-500',
   WAITING: 'bg-yellow-100 text-yellow-700',
-  PREPARING: 'bg-blue-100 text-blue-700',
+  PREPARING: 'bg-yellow-100 text-yellow-800',
   DELIVERED: 'bg-green-100 text-green-700',
   CANCELLED: 'bg-gray-100 text-gray-500',
 };

@@ -34,6 +34,8 @@ const STATUS_COLOR: Record<string, string> = {
 const ORDER_STATUS_LABEL: Record<string, string> = {
   'Awaiting preparation': 'Aguardando preparo',
   Preparing: 'Preparando',
+  'Ready for delivery': 'Pronto',
+  READY: 'Pronto',
   Delivered: 'Entregue',
   Cancelled: 'Cancelado',
   WAITING: 'Aguardando preparo',
