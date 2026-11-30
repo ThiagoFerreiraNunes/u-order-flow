@@ -75,6 +75,7 @@ const STATUS_DETAILS: Record<
 
 import { getErrorMessage, USER_ROLE_LABELS, formatDateBR, getTodayIso } from '@/lib/formatters';
 import { useNotifications } from '@/lib/notifications';
+import { ErrorMessage } from '@/components/ErrorMessage';
 
 // ─── Modal Detalhes / Edição de Pedido ───────────────────────────────────────
 interface OrderModalProps {
@@ -315,14 +316,12 @@ function OrderModal({
               <polyline points="12 19 5 12 12 5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
-          <h2 className="text-xl font-bold text-[#1a1a1a]">Itens do Pedido</h2>
+          <h2 className="text-xl font-bold text-[#1a1a1a]">
+            {editing ? `Editar Pedido #${orderId}` : `Detalhes do Pedido #${orderId}`}
+          </h2>
         </div>
 
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl px-4 py-2.5 mb-4">
-            {error}
-          </div>
-        )}
+        <ErrorMessage message={error} className="mb-4" />
 
         {loading && (
           <div className="flex flex-col items-center justify-center py-12 text-[#6b7280]">
@@ -333,13 +332,43 @@ function OrderModal({
 
         {/* ── Resumo do pedido (badge + info grid) ── */}
         {!loading && order && (
-          <div className="flex items-center gap-3 mb-4">
-            <span className="text-sm font-bold text-[#1a1a1a]">Pedido #{orderId}</span>
-            <span
-              className={`inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full ${STATUS_DETAILS[canonicalStatus].badgeClass}`}
-            >
-              {STATUS_DETAILS[canonicalStatus].label}
-            </span>
+          <div className="bg-[#f9fafb] border border-[#e5e7eb] rounded-xl p-4 mb-5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-bold text-[#1a1a1a]">Pedido #{orderId}</span>
+                <span
+                  className={`inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full ${STATUS_DETAILS[canonicalStatus].badgeClass}`}
+                >
+                  {STATUS_DETAILS[canonicalStatus].label}
+                </span>
+              </div>
+              {order.restaurantTable && (
+                <span className="text-xs font-medium text-[#4b5563]">
+                  Mesa {order.restaurantTable.number}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-2 border-t border-[#f3f4f6]">
+              <div>
+                <span className="text-[#6b7280]">Cliente: </span>
+                <span className="font-semibold text-[#1a1a1a]">{order.customer || 'Não informado'}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-[#6b7280]">Atendente (Quem fez o pedido): </span>
+                  <span className="font-semibold text-[#1a1a1a]">{order.employee?.name || 'Não informado'}</span>
+                </div>
+                {canEdit && !editing && (
+                  <button
+                    type="button"
+                    onClick={() => { setEditing(true); setItemsPage(0); }}
+                    className="text-xs font-semibold text-[#f97316] hover:underline ml-2 cursor-pointer"
+                  >
+                    Alterar
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         )}
 
@@ -480,7 +509,7 @@ function OrderModal({
                     onClick={() => { setEditing(true); setItemsPage(0); }}
                     className="px-4 py-2 text-sm font-medium border border-[#d1d5db] text-[#374151] rounded-xl hover:bg-[#f9fafb] transition-colors cursor-pointer"
                   >
-                    Editar Itens
+                    Editar Pedido
                   </button>
                 )}
               </div>
@@ -492,7 +521,9 @@ function OrderModal({
         {!loading && order && editing && (
           <form onSubmit={handleSave} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#374151] mb-1">Atendente *</label>
+              <label className="block text-xs font-semibold text-[#374151] mb-1">
+                Atendente (Quem fez o pedido) *
+              </label>
               <select
                 className="w-full border border-[#d1d5db] rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#f97316] bg-white text-[#1a1a1a]"
                 value={employeeId}
@@ -1134,11 +1165,7 @@ export default function PedidosPage() {
         </div>
 
         {/* Error message banner */}
-        {error && (
-          <div className="px-6 py-3.5 text-sm text-red-600 bg-red-50 border-b border-red-100">
-            {error}
-          </div>
-        )}
+        <ErrorMessage message={error} variant="banner" />
 
         {/* ─── Desktop Table View ─── */}
         <div className="hidden md:block overflow-x-auto">

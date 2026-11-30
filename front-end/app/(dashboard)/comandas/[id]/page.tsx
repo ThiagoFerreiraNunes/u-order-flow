@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   getBillById,
+  updateBill,
   closeBill,
   payBill,
   getOrderById,
@@ -12,12 +13,15 @@ import {
   cancelOrder,
   getProducts,
   getUsers,
+  getRestaurantTables,
 } from '@/lib/api';
 import { useSession } from '@/lib/use-session';
 import type { BillDetailsResponse } from '@/types/bill';
 import type { OrderDetailsResponse, OrderItemCreateRequest } from '@/types/order';
 import type { ProductSummaryResponse } from '@/types/product';
 import type { UserResponse } from '@/types/user';
+import type { RestaurantTableResponse } from '@/types/table';
+import { ErrorMessage } from '@/components/ErrorMessage';
 
 const PAGE_SIZE = 10;
 
@@ -38,6 +42,8 @@ const STATUS_COLOR: Record<string, string> = {
 const ORDER_STATUS_LABEL: Record<string, string> = {
   'Awaiting preparation': 'Aguardando preparo',
   Preparing: 'Preparando',
+  'Ready for delivery': 'Pronto',
+  READY: 'Pronto',
   Delivered: 'Entregue',
   Cancelled: 'Cancelado',
   WAITING: 'Aguardando preparo',
@@ -48,11 +54,13 @@ const ORDER_STATUS_LABEL: Record<string, string> = {
 
 const ORDER_STATUS_COLOR: Record<string, string> = {
   'Awaiting preparation': 'bg-yellow-100 text-yellow-700',
-  Preparing: 'bg-blue-100 text-blue-700',
+  Preparing: 'bg-yellow-100 text-yellow-800',
+  'Ready for delivery': 'bg-indigo-100 text-indigo-700',
+  READY: 'bg-indigo-100 text-indigo-700',
   Delivered: 'bg-green-100 text-green-700',
   Cancelled: 'bg-gray-100 text-gray-500',
   WAITING: 'bg-yellow-100 text-yellow-700',
-  PREPARING: 'bg-blue-100 text-blue-700',
+  PREPARING: 'bg-yellow-100 text-yellow-800',
   DELIVERED: 'bg-green-100 text-green-700',
   CANCELLED: 'bg-gray-100 text-gray-500',
 };
@@ -66,6 +74,116 @@ function isOrderCancellable(status: string): boolean {
 }
 
 import { getErrorMessage, USER_ROLE_LABELS } from '@/lib/formatters';
+
+// ─── Modal Editar Comanda ──────────────────────────────────────────────────────
+interface EditBillModalProps {
+  bill: BillDetailsResponse;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+function EditBillModal({ bill, onClose, onSaved }: EditBillModalProps) {
+  const [customer, setCustomer] = useState(bill.customer);
+  const [tableId, setTableId] = useState<number | ''>(bill.restaurantTable ?? '');
+  const [tables, setTables] = useState<RestaurantTableResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    getRestaurantTables()
+      .then((list) => setTables(list))
+      .catch(() => setError('Não foi possível carregar as mesas.'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!customer.trim()) { setError('Informe o nome do cliente.'); return; }
+    setSaving(true);
+    setError('');
+    try {
+      await updateBill(bill.id, {
+        customer: customer.trim(),
+        restaurantTableId: tableId !== '' ? Number(tableId) : null,
+      });
+      onSaved();
+    } catch (err) {
+      setError(getErrorMessage(err, 'Erro ao atualizar a comanda.'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+      <div className="bg-white rounded-xl shadow-xl w-full max-w-sm p-6">
+        <div className="flex items-center justify-between mb-5">
+          <h2 className="text-base font-semibold text-[#1a1a1a]">Editar Comanda #{bill.id}</h2>
+          <button onClick={onClose} className="text-[#6b7280] hover:text-[#1a1a1a] transition-colors">
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <ErrorMessage message={error} className="mb-4" />
+
+        {loading ? (
+          <div className="flex justify-center py-8">
+            <div className="w-6 h-6 border-2 border-[#f97316] border-t-transparent rounded-full animate-spin" />
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-xs font-medium text-[#374151] mb-1">Cliente *</label>
+              <input
+                type="text"
+                className="w-full border border-[#d1d5db] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#f97316] bg-white"
+                value={customer}
+                onChange={(e) => setCustomer(e.target.value)}
+                placeholder="Nome do cliente"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#374151] mb-1">Mesa</label>
+              <select
+                className="w-full border border-[#d1d5db] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#f97316] bg-white"
+                value={tableId}
+                onChange={(e) => setTableId(e.target.value ? Number(e.target.value) : '')}
+              >
+                <option value="">Sem mesa</option>
+                {tables.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    Mesa {t.number}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 text-sm border border-[#d1d5db] text-[#374151] rounded-lg hover:bg-[#f9fafb] transition-colors"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 text-sm bg-[#f97316] hover:bg-[#ea580c] text-white rounded-lg transition-colors disabled:opacity-60"
+              >
+                {saving ? 'Salvando...' : 'Salvar Alterações'}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
 
 // ─── Modal Editar Pedido ───────────────────────────────────────────────────────
 interface EditOrderModalProps {
@@ -168,11 +286,7 @@ function EditOrderModal({ orderId, onClose, onSaved }: EditOrderModalProps) {
           </button>
         </div>
 
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg px-4 py-2 mb-4">
-            {error}
-          </div>
-        )}
+        <ErrorMessage message={error} className="mb-4" />
 
         {loadingData ? (
           <div className="flex justify-center py-10">
@@ -319,11 +433,7 @@ function CancelConfirmModal({ orderId, onClose, onConfirmed }: CancelConfirmModa
           </div>
         </div>
 
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg px-4 py-2 mb-4">
-            {error}
-          </div>
-        )}
+        <ErrorMessage message={error} className="mb-4" />
 
         <div className="flex justify-end gap-2">
           <button
@@ -365,6 +475,7 @@ export default function ComandaDetailPage() {
 
   const [editOrderId, setEditOrderId] = useState<number | null>(null);
   const [cancelOrderId, setCancelOrderId] = useState<number | null>(null);
+  const [editingBill, setEditingBill] = useState(false);
 
   const reload = useCallback(() => {
     setLoading(true);
@@ -432,6 +543,13 @@ export default function ComandaDetailPage() {
   return (
     <div className="max-w-6xl mx-auto">
       {/* Modais */}
+      {editingBill && bill && (
+        <EditBillModal
+          bill={bill}
+          onClose={() => setEditingBill(false)}
+          onSaved={() => { setEditingBill(false); reload(); }}
+        />
+      )}
       {editOrderId !== null && (
         <EditOrderModal
           orderId={editOrderId}
@@ -472,13 +590,7 @@ export default function ComandaDetailPage() {
 
       {/* Erro */}
       {!loading && error && (
-        <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-xl px-6 py-4 flex items-center gap-2">
-          <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <circle cx="12" cy="12" r="10" />
-            <path strokeLinecap="round" d="M12 8v4M12 16h.01" />
-          </svg>
-          {error}
-        </div>
+        <ErrorMessage message={error} className="mb-4" />
       )}
 
       {/* Conteúdo */}
@@ -515,6 +627,18 @@ export default function ComandaDetailPage() {
 
             {/* Ações da Comanda */}
             <div className="flex flex-wrap items-center gap-3">
+              {canManage && bill.status === 'OPEN' && (
+                <Link
+                  href={`/comandas/${bill.id}/editar`}
+                  title="Editar comanda"
+                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold border border-[#d1d5db] text-[#374151] hover:bg-[#f9fafb] rounded-xl transition-colors shadow-sm cursor-pointer"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
+                  </svg>
+                  Editar Comanda
+                </Link>
+              )}
               {canManage && bill.status === 'OPEN' && (
                 <Link
                   href={`/pedidos/novo?billId=${bill.id}`}

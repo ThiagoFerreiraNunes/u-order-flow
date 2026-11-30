@@ -10,6 +10,7 @@ import type { BillSummaryResponse } from '@/types/bill';
 import type { UserResponse } from '@/types/user';
 import type { ProductSummaryResponse } from '@/types/product';
 import { getErrorMessage } from '@/lib/formatters';
+import { ErrorMessage } from '@/components/ErrorMessage';
 
 const PAGE_SIZE = 10;
 
@@ -61,7 +62,7 @@ function NovoPedidoContent() {
   const [selectedBillId, setSelectedBillId] = useState<number | ''>('');
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<number | ''>('');
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [globalNote, setGlobalNote] = useState('');
+  // globalNote removed — each item in cart now carries its own note
 
   // ─── UI State ────────────────────────────────────────────────────────────────
   const [loadingData, setLoadingData] = useState(true);
@@ -212,7 +213,7 @@ function NovoPedidoContent() {
           c.product.id === product.id ? { ...c, quantity: c.quantity + 1 } : c,
         );
       }
-      return [...prev, { product, quantity: 1, note: globalNote }];
+      return [...prev, { product, quantity: 1, note: '' }];
     });
   }
 
@@ -229,6 +230,12 @@ function NovoPedidoContent() {
 
   function removeFromCart(productId: number) {
     setCart((prev) => prev.filter((c) => c.product.id !== productId));
+  }
+
+  function updateCartItemNote(productId: number, note: string) {
+    setCart((prev) =>
+      prev.map((c) => (c.product.id === productId ? { ...c, note } : c)),
+    );
   }
 
   // Parse price string to number for calculations (e.g. "R$ 26,90" → 26.90)
@@ -268,7 +275,7 @@ function NovoPedidoContent() {
         items: cart.map((item) => ({
           productId: item.product.id,
           quantity: item.quantity,
-          note: (item.note || globalNote).trim() || undefined,
+          note: item.note.trim() || undefined,
         })),
       });
       if (createdOrder) {
@@ -320,11 +327,7 @@ function NovoPedidoContent() {
       </div>
 
       {/* Error banner */}
-      {error && (
-        <div className="mb-5 px-4 py-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded-xl">
-          {error}
-        </div>
-      )}
+      <ErrorMessage message={error} className="mb-5" />
 
       {loadingData ? (
         <div className="flex flex-col items-center justify-center py-24 text-[#6b7280]">
@@ -750,63 +753,60 @@ function NovoPedidoContent() {
                       </p>
                     </div>
                   ) : (
-                    <div className="divide-y divide-[#f3f4f6] max-h-56 overflow-y-auto">
+                    <div className="divide-y divide-[#f3f4f6] max-h-72 overflow-y-auto">
                       {cart.map((item) => (
-                        <div key={item.product.id} className="flex items-center justify-between gap-2 px-3 py-2.5">
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-semibold text-[#1a1a1a] truncate">
-                              {item.quantity}x {item.product.name}
-                            </p>
-                            <p className="text-[11px] text-[#9ca3af]">
-                              {formatBRL(parsePrice(item.product.price) * item.quantity)}
-                            </p>
+                        <div key={item.product.id} className="px-3 py-2.5 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-semibold text-[#1a1a1a] truncate">
+                                {item.quantity}x {item.product.name}
+                              </p>
+                              <p className="text-[11px] text-[#9ca3af]">
+                                {formatBRL(parsePrice(item.product.price) * item.quantity)}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => decrementItem(item.product.id)}
+                                className="w-5 h-5 flex items-center justify-center rounded-full border border-[#d1d5db] text-[#374151] hover:border-[#f97316] hover:text-[#f97316] transition-colors cursor-pointer text-xs font-bold leading-none"
+                              >
+                                −
+                              </button>
+                              <span className="text-xs font-bold text-[#1a1a1a] min-w-[16px] text-center">
+                                {item.quantity}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => incrementItem(item.product)}
+                                className="w-5 h-5 flex items-center justify-center rounded-full bg-[#f97316] text-white hover:bg-[#ea580c] transition-colors cursor-pointer text-xs font-bold leading-none"
+                              >
+                                +
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeFromCart(item.product.id)}
+                                className="ml-1 text-[#9ca3af] hover:text-red-500 transition-colors cursor-pointer"
+                                aria-label={`Remover ${item.product.name} do carrinho`}
+                              >
+                                <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                                  <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
+                                </svg>
+                              </button>
+                            </div>
                           </div>
-                          <div className="flex items-center gap-1 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => decrementItem(item.product.id)}
-                              className="w-5 h-5 flex items-center justify-center rounded-full border border-[#d1d5db] text-[#374151] hover:border-[#f97316] hover:text-[#f97316] transition-colors cursor-pointer text-xs font-bold leading-none"
-                            >
-                              −
-                            </button>
-                            <span className="text-xs font-bold text-[#1a1a1a] min-w-[16px] text-center">
-                              {item.quantity}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => incrementItem(item.product)}
-                              className="w-5 h-5 flex items-center justify-center rounded-full bg-[#f97316] text-white hover:bg-[#ea580c] transition-colors cursor-pointer text-xs font-bold leading-none"
-                            >
-                              +
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => removeFromCart(item.product.id)}
-                              className="ml-1 text-[#9ca3af] hover:text-red-500 transition-colors cursor-pointer"
-                              aria-label={`Remover ${item.product.name} do carrinho`}
-                            >
-                              <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
-                              </svg>
-                            </button>
-                          </div>
+                          <input
+                            type="text"
+                            value={item.note}
+                            onChange={(e) => updateCartItemNote(item.product.id, e.target.value)}
+                            placeholder="Observação (opcional)"
+                            className="w-full border border-[#e5e7eb] rounded-lg px-2.5 py-1 text-[11px] text-[#1a1a1a] placeholder:text-[#9ca3af] focus:outline-none focus:ring-1 focus:ring-[#f97316] focus:border-[#f97316] transition-colors bg-white"
+                          />
                         </div>
                       ))}
                     </div>
                   )}
                 </div>
-              </div>
-
-              {/* Observações */}
-              <div className="mb-5">
-                <p className="text-sm font-bold text-[#1a1a1a] mb-2">Observações</p>
-                <textarea
-                  value={globalNote}
-                  onChange={(e) => setGlobalNote(e.target.value)}
-                  placeholder="Algumas observações de cada item do pedido."
-                  rows={3}
-                  className="w-full border border-[#e5e7eb] rounded-xl px-3 py-2.5 text-xs text-[#1a1a1a] placeholder:text-[#9ca3af] resize-none focus:outline-none focus:ring-1 focus:ring-[#f97316] focus:border-[#f97316] transition-colors bg-white"
-                />
               </div>
 
               {/* Total do Pedido */}

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { loginUser } from '@/lib/api';
 import { saveUserSession } from '@/lib/auth';
 import type { ApiError } from '@/types/user';
+import { ErrorMessage } from '@/components/ErrorMessage';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -93,18 +94,7 @@ export default function LoginPage() {
             </div>
 
             {/* Error banner */}
-            {error && (
-              <div
-                id="login-error-banner"
-                className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg px-4 py-3 mb-5 flex items-start gap-2"
-              >
-                <svg className="w-4 h-4 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <circle cx="12" cy="12" r="10" strokeWidth="2" />
-                  <path strokeWidth="2" strokeLinecap="round" d="M12 8v4M12 16h.01" />
-                </svg>
-                {error}
-              </div>
-            )}
+            <ErrorMessage message={error} className="mb-5" />
 
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               {/* Email */}

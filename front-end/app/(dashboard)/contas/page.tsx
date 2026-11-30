@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { getUsers, deleteUser } from '@/lib/api';
 import type { UserResponse, UserRole } from '@/types/user';
 import { USER_ROLE_LABELS } from '@/types/user';
+import { ErrorMessage } from '@/components/ErrorMessage';
 
 const PAGE_SIZE = 10;
 
@@ -177,11 +178,7 @@ export default function ContasPage() {
         </div>
 
         {/* Error banner */}
-        {error && (
-          <div className="px-6 py-3.5 text-sm text-red-600 bg-red-50 border-b border-red-100">
-            {error}
-          </div>
-        )}
+        <ErrorMessage message={error} variant="banner" />
 
         {/* Desktop Table View */}
         <div className="hidden md:block overflow-x-auto">

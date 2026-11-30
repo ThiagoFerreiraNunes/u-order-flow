@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { getUserById, updateUser, updateUserPassword } from '@/lib/api';
 import type { UserRole, ApiError, ValidationErrors } from '@/types/user';
+import { ErrorMessage } from '@/components/ErrorMessage';
 
 const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
   { value: 'ADMIN', label: 'Administrador' },
@@ -182,15 +183,7 @@ export default function EditarContaPage() {
           </div>
         )}
 
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg px-4 py-3 mb-6 flex items-start gap-2">
-            <svg className="w-4 h-4 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <circle cx="12" cy="12" r="10" />
-              <path strokeLinecap="round" d="M12 8v4M12 16h.01" />
-            </svg>
-            {error}
-          </div>
-        )}
+        <ErrorMessage message={error} className="mb-6" />
 
         {loadingUser ? (
           <div className="py-12 text-center text-[#9ca3af] text-sm">Carregando dados...</div>
@@ -280,11 +273,7 @@ export default function EditarContaPage() {
             Redefinir Senha
           </h2>
 
-          {passwordError && (
-            <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg px-4 py-2.5 mb-6">
-              {passwordError}
-            </div>
-          )}
+          <ErrorMessage message={passwordError} className="mb-6" />
 
           <form onSubmit={handlePasswordSubmit}>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 lg:gap-x-14 gap-y-6 sm:gap-y-8">

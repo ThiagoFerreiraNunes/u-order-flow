@@ -10,7 +10,9 @@ import {
   deleteProductCategory,
 } from '@/lib/api';
 import { useSession } from '@/lib/use-session';
+import { NotificationsDropdown } from '../notifications-dropdown';
 import type { ProductSummaryResponse, ProductCategoryResponse } from '@/types/product';
+import { ErrorMessage } from '@/components/ErrorMessage';
 
 const PAGE_SIZE = 10;
 
@@ -395,7 +397,10 @@ export default function MenuPage() {
         <div>
           {/* Header do Menu Completo matching o layout */}
           <div className="flex items-center justify-between gap-4 mb-8">
-            <h1 className="text-3xl font-bold text-[#1a1a1a]">Menu</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold text-[#1a1a1a]">Menu</h1>
+              <NotificationsDropdown light />
+            </div>
 
             <button
               type="button"
@@ -489,17 +494,22 @@ export default function MenuPage() {
         <div>
           {/* ── Page Header (Layout idêntico à Imagem 1) ── */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-            <h1 className="text-3xl font-bold text-[#1a1a1a]">Menu</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-3xl font-bold text-[#1a1a1a]">Menu</h1>
+              <NotificationsDropdown light />
+            </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {/* Botão + Nova Categoria */}
+              {/* Botão + Categorias (leva para a página de categorias) */}
               <Link
-                id="nova-categoria-link"
-                href="/menu/categoria/nova"
+                id="gerenciar-categorias-link"
+                href="/menu/categoria"
                 className="inline-flex items-center justify-center gap-1.5 bg-[#f97316] hover:bg-[#ea580c] text-white font-bold px-5 py-2.5 rounded-xl text-sm transition-colors shadow-sm cursor-pointer"
               >
-                <span className="text-base font-bold leading-none">+</span>
-                <span>Nova Categoria</span>
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h7" />
+                </svg>
+                <span>Categorias</span>
               </Link>
 
               {/* Botão Pré-visualizar (Alterna para modo Menu Completo) */}
@@ -619,11 +629,7 @@ export default function MenuPage() {
             </div>
 
             {/* Mensagem de Erro */}
-            {error && (
-              <div className="px-6 py-3.5 text-sm text-red-600 bg-red-50 border-b border-red-100">
-                {error}
-              </div>
-            )}
+            <ErrorMessage message={error} variant="banner" />
 
             {/* ── Tabela de Produtos (Layout idêntico à Imagem 1) ── */}
             <div className="overflow-x-auto">
@@ -642,6 +648,9 @@ export default function MenuPage() {
                     <th className="px-6 py-4 text-sm font-semibold text-[#374151] text-center w-32">
                       Preço
                     </th>
+                    <th className="px-6 py-4 text-sm font-semibold text-[#374151] text-center w-36">
+                      Disponível
+                    </th>
                     <th className="px-6 py-4 text-sm font-semibold text-[#374151] text-right w-28">
                       Ações
                     </th>
@@ -650,7 +659,7 @@ export default function MenuPage() {
                 <tbody className="divide-y divide-[#f3f4f6]">
                   {loading ? (
                     <tr>
-                      <td colSpan={5} className="px-6 py-14 text-center text-[#6b7280]">
+                      <td colSpan={6} className="px-6 py-14 text-center text-[#6b7280]">
                         <div className="flex flex-col items-center justify-center">
                           <div className="w-6 h-6 border-2 border-[#f97316] border-t-transparent rounded-full animate-spin mb-2" />
                           Carregando menu...
@@ -659,7 +668,7 @@ export default function MenuPage() {
                     </tr>
                   ) : displayedProducts.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="px-6 py-14 text-center text-[#6b7280]">
+                      <td colSpan={6} className="px-6 py-14 text-center text-[#6b7280]">
                         Nenhum item encontrado no menu.
                       </td>
                     </tr>
@@ -707,6 +716,21 @@ export default function MenuPage() {
                         {/* Preço */}
                         <td className="px-6 py-4 text-center font-normal text-[#1a1a1a] text-sm whitespace-nowrap">
                           {item.price}
+                        </td>
+
+                        {/* Disponibilidade */}
+                        <td className="px-6 py-4 text-center whitespace-nowrap">
+                          {item.isAvailable ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                              Disponível
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-zinc-100 text-zinc-500 border border-zinc-200">
+                              <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
+                              Indisponível
+                            </span>
+                          )}
                         </td>
 
                         {/* Ações */}

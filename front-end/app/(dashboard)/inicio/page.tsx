@@ -7,6 +7,7 @@ import type {
   DashboardSummaryResponse,
   DashboardRevenueChartResponse,
 } from '@/types/dashboard';
+import { ErrorMessage } from '@/components/ErrorMessage';
 
 const BAR_COLORS = [
   '#ff2e63', // Seg - Pink/Red
@@ -225,18 +226,15 @@ export default function InicioPage() {
       </div>
 
       {/* ── Error Banner ──────────────────────────────────────────────────── */}
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm flex items-center justify-between gap-4">
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={handleRetry}
-            className="text-xs font-semibold underline hover:no-underline shrink-0 cursor-pointer"
-          >
-            Tentar novamente
-          </button>
-        </div>
-      )}
+      <ErrorMessage message={error}>
+        <button
+          type="button"
+          onClick={handleRetry}
+          className="text-xs font-semibold underline hover:no-underline shrink-0 cursor-pointer"
+        >
+          Tentar novamente
+        </button>
+      </ErrorMessage>
 
       {/* ── KPI Cards ─────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
