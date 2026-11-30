@@ -10,6 +10,7 @@ import {
 import type { RestaurantTableResponse } from '@/types/table';
 
 import { getErrorMessage } from '@/lib/formatters';
+import { ErrorMessage } from '@/components/ErrorMessage';
 
 const SEM_MESA_TABLE: RestaurantTableResponse = {
   id: 0,
@@ -174,11 +175,7 @@ export default function MesasPage() {
       </form>
 
       {/* Erro */}
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg px-4 py-3 mb-4">
-          {error}
-        </div>
-      )}
+      <ErrorMessage message={error} className="mb-4" />
 
       {/* Loading */}
       {loading && (

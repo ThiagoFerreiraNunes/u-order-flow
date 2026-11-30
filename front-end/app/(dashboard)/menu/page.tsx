@@ -12,6 +12,7 @@ import {
 import { useSession } from '@/lib/use-session';
 import { NotificationsDropdown } from '../notifications-dropdown';
 import type { ProductSummaryResponse, ProductCategoryResponse } from '@/types/product';
+import { ErrorMessage } from '@/components/ErrorMessage';
 
 const PAGE_SIZE = 10;
 
@@ -628,11 +629,7 @@ export default function MenuPage() {
             </div>
 
             {/* Mensagem de Erro */}
-            {error && (
-              <div className="px-6 py-3.5 text-sm text-red-600 bg-red-50 border-b border-red-100">
-                {error}
-              </div>
-            )}
+            <ErrorMessage message={error} variant="banner" />
 
             {/* ── Tabela de Produtos (Layout idêntico à Imagem 1) ── */}
             <div className="overflow-x-auto">

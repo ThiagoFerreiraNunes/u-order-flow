@@ -43,6 +43,7 @@ const ORDER_STATUS_LABEL: Record<string, string> = {
 };
 
 import { getErrorMessage, formatDateBR, getTodayIso } from '@/lib/formatters';
+import { ErrorMessage } from '@/components/ErrorMessage';
 
 // ─── Modal Nova Comanda ───────────────────────────────────────────────────────
 interface NewBillModalProps {
@@ -83,11 +84,7 @@ function NewBillModal({ tables, onClose, onSaved }: NewBillModalProps) {
             </svg>
           </button>
         </div>
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg px-4 py-2 mb-4">
-            {error}
-          </div>
-        )}
+        <ErrorMessage message={error} className="mb-4" />
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-medium text-[#374151] mb-1">Nome do Cliente *</label>
@@ -160,11 +157,7 @@ function BillDetailsModal({ billId, onClose }: BillDetailsModalProps) {
           </button>
         </div>
 
-        {error && (
-          <div className="bg-red-50 border border-red-200 text-red-600 text-sm rounded-lg px-4 py-2 mb-4">
-            {error}
-          </div>
-        )}
+        <ErrorMessage message={error} className="mb-4" />
 
         {loading && (
           <div className="flex justify-center py-10">
@@ -633,11 +626,7 @@ export default function ComandasPage() {
         </div>
 
         {/* Error banner */}
-        {error && (
-          <div className="px-6 py-3.5 text-sm text-red-600 bg-red-50 border-b border-red-100">
-            {error}
-          </div>
-        )}
+        <ErrorMessage message={error} variant="banner" />
 
         {/* Desktop Table View */}
         <div className="hidden md:block overflow-x-auto">
@@ -694,10 +683,10 @@ export default function ComandasPage() {
                     <td className="px-6 py-5 text-center">
                       <div className="flex items-center justify-center gap-2 text-[#374151]">
                         <Link
-                          href={`/comandas/${bill.id}`}
-                          aria-label="Ver detalhes"
-                          title="Ver detalhes"
-                          className="text-[#374151] hover:text-[#1a1a1a] transition-colors p-1 cursor-pointer"
+                          href={`/comandas/${bill.id}/editar`}
+                          aria-label="Editar comanda"
+                          title="Editar comanda"
+                          className="text-[#374151] hover:text-[#f97316] transition-colors p-1 cursor-pointer"
                         >
                           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
@@ -779,7 +768,7 @@ export default function ComandasPage() {
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#f9fafb]">
                   <p className="font-bold text-[#1a1a1a]">{bill.totalPrice}</p>
                   <div className="flex items-center gap-2">
-                    <Link href={`/comandas/${bill.id}`} className="p-1 text-[#374151] hover:text-[#1a1a1a]" aria-label="Ver detalhes">
+                    <Link href={`/comandas/${bill.id}/editar`} className="p-1 text-[#374151] hover:text-[#f97316]" aria-label="Editar comanda" title="Editar comanda">
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
                       </svg>
