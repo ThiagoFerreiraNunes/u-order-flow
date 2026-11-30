@@ -32,7 +32,7 @@ class ProductRepositoryTest {
         setupMockProducts();
 
         Pageable pageable = PageRequest.of(0, 10);
-        Page<Product> result = productRepository.findAllPagedByName("Coca" ,false, pageable);
+        Page<Product> result = productRepository.findAllPagedByName("Coca", pageable);
 
         assertThat(result).isNotEmpty();
         assertThat(result.getContent()).hasSize(2);
@@ -40,16 +40,14 @@ class ProductRepositoryTest {
     }
 
     @Test
-    @DisplayName("Should return a page of deleted products filtered by name")
-    void shouldFindAllPagedByNameAndIsDeletedTrue() {
+    @DisplayName("Should hide soft-deleted products from name search")
+    void shouldHideSoftDeletedProductsFromNameSearch() {
         setupMockProducts();
 
         Pageable pageable = PageRequest.of(0, 10);
-        Page<Product> result = productRepository.findAllPagedByName("Gua" ,true, pageable);
+        Page<Product> result = productRepository.findAllPagedByName("Gua", pageable);
 
-        assertThat(result).isNotEmpty();
-        assertThat(result.getContent()).hasSize(1);
-        assertThat(result.getContent().get(0).getProductCategory().getName()).isEqualTo("Beverages");
+        assertThat(result).isEmpty();
     }
 
     @Test
@@ -58,34 +56,21 @@ class ProductRepositoryTest {
         setupMockProducts();
 
         Pageable pageable = PageRequest.of(0, 10);
-        Page<Product> result = productRepository.findAllPagedByName("Pep" ,false, pageable);
+        Page<Product> result = productRepository.findAllPagedByName("Pep", pageable);
 
         assertThat(result).isEmpty();
     }
 
     @Test
     @DisplayName("Should return a page with all active (non-deleted) products")
-    void ShouldFindAllPagedByIsDeletedFalse() {
+    void shouldFindAllPaged() {
         setupMockProducts();
 
         Pageable pageable = PageRequest.of(0, 10);
-        Page<Product> result = productRepository.findAllPaged(false, pageable);
+        Page<Product> result = productRepository.findAllPaged(pageable);
 
         assertThat(result).isNotEmpty();
         assertThat(result.getContent()).hasSize(2);
-        assertThat(result.getContent().get(0).getProductCategory().getName()).isEqualTo("Beverages");
-    }
-
-    @Test
-    @DisplayName("Should return a page with all deleted products")
-    void ShouldFindAllPagedByIsDeletedTrue() {
-        setupMockProducts();
-
-        Pageable pageable = PageRequest.of(0, 10);
-        Page<Product> result = productRepository.findAllPaged(true, pageable);
-
-        assertThat(result).isNotEmpty();
-        assertThat(result.getContent()).hasSize(1);
         assertThat(result.getContent().get(0).getProductCategory().getName()).isEqualTo("Beverages");
     }
 

@@ -7,11 +7,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.uorderflow.enums.user.UserRole;
 import org.uorderflow.model.User;
 import org.uorderflow.repository.UserRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.AssertionsForClassTypes.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -48,14 +50,14 @@ class AuthorizationServiceTest {
     }
 
     @Test
-    @DisplayName("Should return null or throw UsernameNotFoundException when user is not found")
+    @DisplayName("Should throw UsernameNotFoundException when user is not found")
     void shouldHandleWhenUserNotFound() {
         String email = "notfound@email.com";
         when(userRepository.findByEmail(email)).thenReturn(null);
 
-        UserDetails response = authorizationService.loadUserByUsername(email);
-
-        assertThat(response).isNull();
+        assertThatThrownBy(() -> authorizationService.loadUserByUsername(email))
+                .isInstanceOf(UsernameNotFoundException.class)
+                .hasMessage("User not found: " + email);
         verify(userRepository, times(1)).findByEmail(email);
     }
 
