@@ -324,6 +324,7 @@ export default function ComandasPage() {
 
   const openCount = bills.filter((b) => b.status === 'OPEN').length;
   const closedCount = bills.filter((b) => b.status === 'CLOSED').length;
+  const cancelledCount = bills.filter((b) => b.status === 'CANCELLED').length;
   const paidCount = bills.filter((b) => b.status === 'PAID').length;
 
   async function handleAction(id: number, action: 'close' | 'pay' | 'cancel') {
@@ -369,60 +370,78 @@ export default function ComandasPage() {
         </Link>
       </div>
 
-      {/* Status Summary Cards */}
+      {/* Status Summary Cards (Abertas, Fechadas, Canceladas e Pagas) */}
       {!loading && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           {/* Abertas */}
           <div
             onClick={() => setFilterStatus(filterStatus === 'OPEN' ? '' : 'OPEN')}
-            className={`bg-white rounded-xl border shadow-sm p-5 flex items-center justify-center gap-4 cursor-pointer transition-all ${
+            className={`bg-white rounded-xl border shadow-sm p-4 sm:p-5 flex items-center justify-center gap-3 sm:gap-4 cursor-pointer transition-all ${
               filterStatus === 'OPEN' ? 'border-green-400 ring-2 ring-green-200' : 'border-[#e5e7eb] hover:border-green-300'
             }`}
           >
             <div className="flex-shrink-0">
-              <svg className="w-7 h-7 text-green-600" viewBox="0 0 24 24" fill="currentColor">
+              <svg className="w-6 h-6 sm:w-7 sm:h-7 text-green-600" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M21 8l-2-4H5L3 8v10a2 2 0 002 2h14a2 2 0 002-2V8zm-4.5 1a1 1 0 01-1 1h-7a1 1 0 01-1-1V8h9v1z" />
               </svg>
             </div>
             <div>
-              <p className="text-sm text-[#6b7280]">Abertas</p>
-              <p className="text-2xl font-bold text-[#1a1a1a]">{openCount}</p>
+              <p className="text-xs sm:text-sm text-[#6b7280]">Abertas</p>
+              <p className="text-xl sm:text-2xl font-bold text-[#1a1a1a]">{openCount}</p>
             </div>
           </div>
 
           {/* Fechadas */}
           <div
             onClick={() => setFilterStatus(filterStatus === 'CLOSED' ? '' : 'CLOSED')}
-            className={`bg-white rounded-xl border shadow-sm p-5 flex items-center justify-center gap-4 cursor-pointer transition-all ${
+            className={`bg-white rounded-xl border shadow-sm p-4 sm:p-5 flex items-center justify-center gap-3 sm:gap-4 cursor-pointer transition-all ${
               filterStatus === 'CLOSED' ? 'border-red-400 ring-2 ring-red-200' : 'border-[#e5e7eb] hover:border-red-300'
             }`}
           >
             <div className="flex-shrink-0">
-              <svg className="w-7 h-7 text-red-500" viewBox="0 0 24 24" fill="currentColor">
+              <svg className="w-6 h-6 sm:w-7 sm:h-7 text-red-500" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2zm4.3 14.3a.996.996 0 01-1.41 0L12 13.41 9.11 16.3a.996.996 0 11-1.41-1.41L10.59 12 7.7 9.11A.996.996 0 119.11 7.7L12 10.59l2.89-2.89a.996.996 0 111.41 1.41L13.41 12l2.89 2.89c.38.38.38 1.02 0 1.41z" />
               </svg>
             </div>
             <div>
-              <p className="text-sm text-[#6b7280]">Fechadas</p>
-              <p className="text-2xl font-bold text-[#1a1a1a]">{closedCount}</p>
+              <p className="text-xs sm:text-sm text-[#6b7280]">Fechadas</p>
+              <p className="text-xl sm:text-2xl font-bold text-[#1a1a1a]">{closedCount}</p>
+            </div>
+          </div>
+
+          {/* Canceladas */}
+          <div
+            onClick={() => setFilterStatus(filterStatus === 'CANCELLED' ? '' : 'CANCELLED')}
+            className={`bg-white rounded-xl border shadow-sm p-4 sm:p-5 flex items-center justify-center gap-3 sm:gap-4 cursor-pointer transition-all ${
+              filterStatus === 'CANCELLED' ? 'border-gray-500 ring-2 ring-gray-200' : 'border-[#e5e7eb] hover:border-gray-300'
+            }`}
+          >
+            <div className="flex-shrink-0">
+              <svg className="w-6 h-6 sm:w-7 sm:h-7 text-gray-500" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11H7v-2h10v2z" />
+              </svg>
+            </div>
+            <div>
+              <p className="text-xs sm:text-sm text-[#6b7280]">Canceladas</p>
+              <p className="text-xl sm:text-2xl font-bold text-[#1a1a1a]">{cancelledCount}</p>
             </div>
           </div>
 
           {/* Pagas */}
           <div
             onClick={() => setFilterStatus(filterStatus === 'PAID' ? '' : 'PAID')}
-            className={`bg-white rounded-xl border shadow-sm p-5 flex items-center justify-center gap-4 cursor-pointer transition-all ${
+            className={`bg-white rounded-xl border shadow-sm p-4 sm:p-5 flex items-center justify-center gap-3 sm:gap-4 cursor-pointer transition-all ${
               filterStatus === 'PAID' ? 'border-yellow-400 ring-2 ring-yellow-200' : 'border-[#e5e7eb] hover:border-yellow-300'
             }`}
           >
             <div className="flex-shrink-0">
-              <svg className="w-7 h-7 text-yellow-400" viewBox="0 0 24 24" fill="currentColor">
+              <svg className="w-6 h-6 sm:w-7 sm:h-7 text-yellow-400" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 14.93V18h-2v-1.07C9.14 16.57 8 15.42 8 14h2c0 .55.45 1 1 1h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-1.65 0-3-1.35-3-3 0-1.42 1.14-2.57 2.5-2.93V6h2v1.07C13.86 7.43 15 8.58 15 10h-2c0-.55-.45-1-1-1H10c-.55 0-1 .45-1 1s.45 1 1 1h2c1.65 0 3 1.35 3 3 0 1.42-1.14 2.57-2.5 2.93z" />
               </svg>
             </div>
             <div>
-              <p className="text-sm text-[#6b7280]">Pagas</p>
-              <p className="text-2xl font-bold text-[#1a1a1a]">{paidCount}</p>
+              <p className="text-xs sm:text-sm text-[#6b7280]">Pagas</p>
+              <p className="text-xl sm:text-2xl font-bold text-[#1a1a1a]">{paidCount}</p>
             </div>
           </div>
         </div>

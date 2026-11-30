@@ -20,7 +20,7 @@ function formatRelativeTime(isoString: string): string {
   }
 }
 
-export function NotificationsDropdown() {
+export function NotificationsDropdown({ light = false }: { light?: boolean }) {
   const {
     notifications,
     createdNotifications,
@@ -71,12 +71,16 @@ export function NotificationsDropdown() {
     <div className="relative" ref={dropdownRef}>
       {/* ─── Notification Bell Button ─── */}
       <button
-        id="header-notifications-btn"
+        id={light ? "menu-notifications-btn" : "header-notifications-btn"}
         type="button"
         onClick={() => setIsOpen((v) => !v)}
         aria-label="Notificações"
         aria-expanded={isOpen}
-        className="relative text-[#9ca3af] hover:text-white transition-colors p-1.5 rounded-lg hover:bg-white/10 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#f97316]/50"
+        className={`relative transition-colors p-2 rounded-xl cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#f97316]/50 ${
+          light
+            ? 'text-[#374151] hover:text-[#1a1a1a] bg-white hover:bg-gray-50 border border-[#e5e7eb] shadow-xs'
+            : 'text-[#9ca3af] hover:text-white hover:bg-white/10'
+        }`}
         title="Notificações de pedidos"
       >
         <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
