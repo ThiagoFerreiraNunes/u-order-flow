@@ -321,7 +321,16 @@ function OrderModal({
           </h2>
         </div>
 
-        <ErrorMessage message={error} className="mb-4" />
+        <ErrorMessage message={error} className="mb-4">
+          <button
+            type="button"
+            onClick={() => setError('')}
+            className="text-red-500 hover:text-red-700 text-sm font-semibold cursor-pointer p-1"
+            aria-label="Fechar mensagem de erro"
+          >
+            ✕
+          </button>
+        </ErrorMessage>
 
         {loading && (
           <div className="flex flex-col items-center justify-center py-12 text-[#6b7280]">
@@ -680,8 +689,8 @@ export default function PedidosPage() {
       const data = await getOrders({ date: selectedDate || undefined, size: 100 });
       setOrders(data.content);
       setError('');
-    } catch {
-      if (!isSilent) setError('Não foi possível carregar os pedidos.');
+    } catch (err) {
+      if (!isSilent) setError(getErrorMessage(err, 'Não foi possível carregar os pedidos.'));
     } finally {
       if (!isSilent) setLoading(false);
     }
@@ -773,12 +782,14 @@ export default function PedidosPage() {
 
   async function handleCancelOrder(id: number) {
     setCancellingId(id);
+    setError('');
     try {
       await cancelOrder(id);
       setConfirmCancelId(null);
       reload();
     } catch (err) {
-      alert(getErrorMessage(err, 'Erro ao cancelar pedido.'));
+      setError(getErrorMessage(err, 'Erro ao cancelar pedido.'));
+      setConfirmCancelId(null);
     } finally {
       setCancellingId(null);
     }
@@ -1165,7 +1176,16 @@ export default function PedidosPage() {
         </div>
 
         {/* Error message banner */}
-        <ErrorMessage message={error} variant="banner" />
+        <ErrorMessage message={error} variant="banner">
+          <button
+            type="button"
+            onClick={() => setError('')}
+            className="text-red-500 hover:text-red-700 text-sm font-semibold cursor-pointer p-1"
+            aria-label="Fechar mensagem de erro"
+          >
+            ✕
+          </button>
+        </ErrorMessage>
 
         {/* ─── Desktop Table View ─── */}
         <div className="hidden md:block overflow-x-auto">

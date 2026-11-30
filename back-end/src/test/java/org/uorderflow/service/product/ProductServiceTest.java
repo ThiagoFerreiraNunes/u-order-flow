@@ -75,4 +75,16 @@ class ProductServiceTest {
         when(productValidation.validateProduct(2L)).thenReturn(product);
         assertThat(service.findById(2L).name()).isEqualTo("Tea");
     }
+
+    @Test void productFindAllMapsDescriptionCorrectly() {
+        var service = new ProductService(productRepository, productValidation, categoryValidation);
+        var pageable = PageRequest.of(0, 10);
+        ProductCategory category = new ProductCategory(1L, "Drinks", false);
+        Product product = new Product(2L, "Tea", "Hot and delicious", "tea.png", BigDecimal.ONE, true, false, category);
+        when(productRepository.findAllPaged(pageable)).thenReturn(new org.springframework.data.domain.PageImpl<>(java.util.List.of(product)));
+
+        var result = service.findAll(null, pageable);
+        assertThat(result.getContent()).hasSize(1);
+        assertThat(result.getContent().get(0).description()).isEqualTo("Hot and delicious");
+    }
 }

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { getUsers, deleteUser } from '@/lib/api';
 import type { UserResponse, UserRole } from '@/types/user';
 import { USER_ROLE_LABELS } from '@/types/user';
+import { getErrorMessage } from '@/lib/formatters';
 import { ErrorMessage } from '@/components/ErrorMessage';
 
 const PAGE_SIZE = 10;
@@ -66,12 +67,14 @@ export default function ContasPage() {
 
   async function handleDelete(id: number) {
     setDeletingId(id);
+    setError('');
     try {
       await deleteUser(id);
       setConfirmDeleteId(null);
       setReloadTrigger((v) => v + 1);
-    } catch {
-      alert('Erro ao excluir usuário.');
+    } catch (err) {
+      setError(getErrorMessage(err, 'Erro ao excluir usuário.'));
+      setConfirmDeleteId(null);
     } finally {
       setDeletingId(null);
     }
